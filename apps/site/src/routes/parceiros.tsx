@@ -92,9 +92,16 @@ function ParceirosLayout() {
             <p className="text-sm text-muted-foreground">{nome}</p>
           </div>
           <div className="flex items-center gap-2">
-            {path !== "/parceiros" && (
+            {path !== "/parceiros" && path !== "/parceiros/" && (
               <Button asChild variant="outline" size="sm">
-                <Link to="/parceiros">Minhas bikes</Link>
+                <Link to="/parceiros" activeOptions={{ exact: true }}>
+                  Minhas bikes
+                </Link>
+              </Button>
+            )}
+            {path !== "/parceiros/cupons" && (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/parceiros/cupons">Cupons</Link>
               </Button>
             )}
             <Button type="button" variant="ghost" size="sm" onClick={() => void sair()}>

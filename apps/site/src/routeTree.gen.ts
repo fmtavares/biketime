@@ -28,6 +28,7 @@ import { Route as LojaCheckoutRouteImport } from './routes/loja_.checkout'
 import { Route as OsNumeroRouteImport } from './routes/os.$numero'
 import { Route as ParceirosIndexRouteImport } from './routes/parceiros.index'
 import { Route as ParceirosIdRouteImport } from './routes/parceiros.$id'
+import { Route as ParceirosCuponsRouteImport } from './routes/parceiros.cupons'
 import { Route as ParceirosNovaRouteImport } from './routes/parceiros.nova'
 import { Route as LojaPedidoIdRouteImport } from './routes/loja_.pedido.$id'
 import { Route as LojaProdutoIdRouteImport } from './routes/loja_.produto.$id'
@@ -127,6 +128,11 @@ const ParceirosIdRoute = ParceirosIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ParceirosRoute,
 } as any)
+const ParceirosCuponsRoute = ParceirosCuponsRouteImport.update({
+  id: '/cupons',
+  path: '/cupons',
+  getParentRoute: () => ParceirosRoute,
+} as any)
 const ParceirosNovaRoute = ParceirosNovaRouteImport.update({
   id: '/nova',
   path: '/nova',
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/loja/checkout': typeof LojaCheckoutRoute
   '/os/$numero': typeof OsNumeroRoute
   '/parceiros/$id': typeof ParceirosIdRoute
+  '/parceiros/cupons': typeof ParceirosCuponsRoute
   '/parceiros/nova': typeof ParceirosNovaRoute
   '/parceiros/': typeof ParceirosIndexRoute
   '/loja/pedido/$id': typeof LojaPedidoIdRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/loja/checkout': typeof LojaCheckoutRoute
   '/os/$numero': typeof OsNumeroRoute
   '/parceiros/$id': typeof ParceirosIdRoute
+  '/parceiros/cupons': typeof ParceirosCuponsRoute
   '/parceiros/nova': typeof ParceirosNovaRoute
   '/parceiros': typeof ParceirosIndexRoute
   '/loja/pedido/$id': typeof LojaPedidoIdRoute
@@ -210,6 +218,7 @@ export interface FileRoutesById {
   '/loja_/checkout': typeof LojaCheckoutRoute
   '/os/$numero': typeof OsNumeroRoute
   '/parceiros/$id': typeof ParceirosIdRoute
+  '/parceiros/cupons': typeof ParceirosCuponsRoute
   '/parceiros/nova': typeof ParceirosNovaRoute
   '/parceiros/': typeof ParceirosIndexRoute
   '/loja_/pedido/$id': typeof LojaPedidoIdRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/loja/checkout'
     | '/os/$numero'
     | '/parceiros/$id'
+    | '/parceiros/cupons'
     | '/parceiros/nova'
     | '/parceiros/'
     | '/loja/pedido/$id'
@@ -259,6 +269,7 @@ export interface FileRouteTypes {
     | '/loja/checkout'
     | '/os/$numero'
     | '/parceiros/$id'
+    | '/parceiros/cupons'
     | '/parceiros/nova'
     | '/parceiros'
     | '/loja/pedido/$id'
@@ -283,6 +294,7 @@ export interface FileRouteTypes {
     | '/loja_/checkout'
     | '/os/$numero'
     | '/parceiros/$id'
+    | '/parceiros/cupons'
     | '/parceiros/nova'
     | '/parceiros/'
     | '/loja_/pedido/$id'
@@ -446,6 +458,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ParceirosIdRouteImport
       parentRoute: typeof ParceirosRoute
     }
+    '/parceiros/cupons': {
+      id: '/parceiros/cupons'
+      path: '/cupons'
+      fullPath: '/parceiros/cupons'
+      preLoaderRoute: typeof ParceirosCuponsRouteImport
+      parentRoute: typeof ParceirosRoute
+    }
     '/parceiros/nova': {
       id: '/parceiros/nova'
       path: '/nova'
@@ -472,12 +491,14 @@ declare module '@tanstack/react-router' {
 
 interface ParceirosRouteChildren {
   ParceirosIdRoute: typeof ParceirosIdRoute
+  ParceirosCuponsRoute: typeof ParceirosCuponsRoute
   ParceirosNovaRoute: typeof ParceirosNovaRoute
   ParceirosIndexRoute: typeof ParceirosIndexRoute
 }
 
 const ParceirosRouteChildren: ParceirosRouteChildren = {
   ParceirosIdRoute: ParceirosIdRoute,
+  ParceirosCuponsRoute: ParceirosCuponsRoute,
   ParceirosNovaRoute: ParceirosNovaRoute,
   ParceirosIndexRoute: ParceirosIndexRoute,
 }

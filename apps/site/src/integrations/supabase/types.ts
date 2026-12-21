@@ -394,6 +394,42 @@ export type Database = {
         }
         Relationships: []
       }
+      cupons: {
+        Row: {
+          id: string
+          codigo: string
+          tipo: string
+          valor: number
+          ativo: boolean
+          valido_ate: string | null
+          limite_usos: number | null
+          parceiro_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          codigo: string
+          tipo: string
+          valor: number
+          ativo?: boolean
+          valido_ate?: string | null
+          limite_usos?: number | null
+          parceiro_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          codigo?: string
+          tipo?: string
+          valor?: number
+          ativo?: boolean
+          valido_ate?: string | null
+          limite_usos?: number | null
+          parceiro_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       loja_bikes: {
@@ -445,6 +481,21 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      indicacoes_do_parceiro: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          pedido_id: string
+          numero: number
+          status: string
+          desconto: number
+          total: number
+          codigo_cupom: string | null
+          cupom_id: string | null
+          created_at: string
+          cliente_nome: string
+          itens: Json
+        }[]
       }
     }
     Enums: {
