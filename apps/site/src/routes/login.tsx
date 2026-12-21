@@ -65,8 +65,12 @@ function LoginClientePage() {
       const { data: staff } = await (supabase as any).rpc("is_staff", {
         _user_id: userId,
       });
+      const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+      const ehParceiro = (papeis ?? []).some((r) => r.role === "parceiro");
       await supabase.auth.signOut();
-      if (staff === true) {
+      if (ehParceiro) {
+        setAviso("Este login é do parceiro. Entre em biketime.com.br/parceiros.");
+      } else if (staff === true) {
         setAviso(
           "Este e-mail é da equipe e ainda não está vinculado a um cadastro de cliente no Gestão (Acesso ao site).",
         );

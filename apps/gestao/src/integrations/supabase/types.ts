@@ -198,6 +198,7 @@ export type Database = {
           override_imposto_venda_pct: number | null
           override_markup_pct: number | null
           override_taxa_financeira_pct: number | null
+          parceiro_id: string | null
           pedivela: string | null
           peso: number | null
           pneus: string | null
@@ -255,6 +256,7 @@ export type Database = {
           override_imposto_venda_pct?: number | null
           override_markup_pct?: number | null
           override_taxa_financeira_pct?: number | null
+          parceiro_id?: string | null
           pedivela?: string | null
           peso?: number | null
           pneus?: string | null
@@ -312,6 +314,7 @@ export type Database = {
           override_imposto_venda_pct?: number | null
           override_markup_pct?: number | null
           override_taxa_financeira_pct?: number | null
+          parceiro_id?: string | null
           pedivela?: string | null
           peso?: number | null
           pneus?: string | null
@@ -330,7 +333,15 @@ export type Database = {
           valor_proposto?: number | null
           visivel_ecommerce?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bikes_estoque_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "parceiros"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       clientes: {
         Row: {
@@ -1291,18 +1302,24 @@ export type Database = {
           nome: string
           ativo: boolean
           created_at: string
+          email: string | null
+          user_id: string | null
         }
         Insert: {
           id?: string
           nome: string
           ativo?: boolean
           created_at?: string
+          email?: string | null
+          user_id?: string | null
         }
         Update: {
           id?: string
           nome?: string
           ativo?: boolean
           created_at?: string
+          email?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -1879,7 +1896,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "user" | "vendedor" | "tecnico" | "cliente"
+      app_role: "admin" | "user" | "vendedor" | "tecnico" | "cliente" | "parceiro"
       bike_estoque_status:
         | "em_estoque"
         | "reservada"

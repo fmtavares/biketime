@@ -54,6 +54,24 @@ function statusDaBike(p: { bikes_estoque?: { status?: string } | { status?: stri
 }
 
 /**
+ * Nome do parceiro quando a bike de venda foi cadastrada por ele.
+ */
+function nomeParceiroBike(p: {
+  bikes_estoque?:
+    | { parceiros?: { nome?: string } | { nome?: string }[] | null }
+    | { parceiros?: { nome?: string } | { nome?: string }[] | null }[]
+    | null;
+}) {
+  const rel = p.bikes_estoque;
+  if (!rel) return null;
+  const row = Array.isArray(rel) ? rel[0] : rel;
+  const parceiro = row?.parceiros;
+  if (!parceiro) return null;
+  const nome = Array.isArray(parceiro) ? parceiro[0]?.nome : parceiro.nome;
+  return nome?.trim() || null;
+}
+
+/**
  * Monta payload de cópia para novo cadastro (sem id/sku; estoque zera).
  * Mantém categoria, marca, preços e foto para acelerar variantes (ex.: cor).
  */
@@ -99,7 +117,7 @@ function ProdutosPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("produtos")
-        .select("*, tamanho_grades(nome, slug), produto_variantes(id, tamanho, estoque, ativo), bikes_estoque(status)")
+        .select("*, tamanho_grades(nome, slug), produto_variantes(id, tamanho, estoque, ativo), bikes_estoque(status, parceiro_id, parceiros(nome))")
         .order("nome");
       if (error) throw error;
       return data ?? [];
@@ -267,6 +285,9 @@ function ProdutosPage() {
                         <Badge className="bg-primary text-primary-foreground hover:bg-primary">
                           Showroom
                         </Badge>
+                      )}
+                      {nomeParceiroBike(p) && (
+                        <Badge variant="outline">{nomeParceiroBike(p)}</Badge>
                       )}
                       {p.grade_id && (
                         <Badge variant="outline">

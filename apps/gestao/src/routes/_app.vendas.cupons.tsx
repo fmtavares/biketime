@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { definirAcessoParceiro } from "@/lib/parceiro-acesso.functions";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +88,14 @@ function CuponsPage() {
   const [busy, setBusy] = useState(false);
   const [editando, setEditando] = useState<EdicaoCupom | null>(null);
   const [dialogoParceiro, setDialogoParceiro] = useState(false);
+  const [acessoParceiro, setAcessoParceiro] = useState<{
+    id: string;
+    nome: string;
+    email: string;
+  } | null>(null);
+  const [emailAcesso, setEmailAcesso] = useState("");
+  const [senhaAcesso, setSenhaAcesso] = useState("");
+  const definirAcesso = useServerFn(definirAcessoParceiro);
   const [dialogoCupom, setDialogoCupom] = useState(false);
   const [buscaParceiro, setBuscaParceiro] = useState("");
   const [situacaoParceiro, setSituacaoParceiro] = useState<Situacao>("ativos");
@@ -223,6 +233,40 @@ function CuponsPage() {
     qc.invalidateQueries({ queryKey: ["cupons-indicacoes"] });
   }
 
+  /**
+   * Abre o diálogo de login do parceiro, já com o e-mail salvo se houver.
+   */
+  function abrirAcesso(p: { id: string; nome: string; email?: string | null }) {
+    setAcessoParceiro({ id: p.id, nome: p.nome, email: p.email ?? "" });
+    setEmailAcesso(p.email ?? "");
+    setSenhaAcesso("");
+  }
+
+  /**
+   * Cria ou redefine a senha do parceiro. O login fica em biketime.com.br/parceiros.
+   */
+  async function salvarAcesso() {
+    if (!acessoParceiro) return;
+    setBusy(true);
+    try {
+      const res = await definirAcesso({
+        data: {
+          parceiroId: acessoParceiro.id,
+          email: emailAcesso,
+          password: senhaAcesso,
+        },
+      });
+      if (!res.ok) return toast.error(res.error);
+      toast.success("Acesso do parceiro salvo");
+      setAcessoParceiro(null);
+      qc.invalidateQueries({ queryKey: ["parceiros"] });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar o acesso");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Liga ou desliga parceiro ou cupom sem apagar o histórico dos pedidos. */
   async function alternar(tabela: "parceiros" | "cupons", id: string, ativo: boolean) {
     const { error } = await supabase.from(tabela).update({ ativo }).eq("id", id);
@@ -266,6 +310,7 @@ function CuponsPage() {
                 <TableRow>
                   <TableHead>Nome</TableHead>
                   <TableHead>Cupons</TableHead>
+                  <TableHead>Acesso</TableHead>
                   <TableHead>Situação</TableHead>
                   <TableHead className="text-right">Ação</TableHead>
                 </TableRow>
@@ -273,7 +318,7 @@ function CuponsPage() {
               <TableBody>
                 {parceirosVisiveis.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                       {parceiros.length === 0 ? "Nenhum parceiro ainda." : "Nenhum resultado na busca."}
                     </TableCell>
                   </TableRow>
@@ -282,12 +327,23 @@ function CuponsPage() {
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">{p.nome}</TableCell>
                       <TableCell>{cuponsPorParceiro.get(p.id) ?? 0}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {p.user_id ? p.email || "Liberado" : "Sem login"}
+                      </TableCell>
                       <TableCell>
                         <Badge variant={p.ativo ? "secondary" : "outline"}>
                           {p.ativo ? "Ativo" : "Inativo"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => abrirAcesso(p)}
+                        >
+                          {p.user_id ? "Redefinir acesso" : "Liberar acesso"}
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -386,6 +442,50 @@ function CuponsPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!acessoParceiro} onOpenChange={(v) => !v && setAcessoParceiro(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Acesso de {acessoParceiro?.nome}</DialogTitle>
+            <DialogDescription>
+              O parceiro entra em biketime.com.br/parceiros. A senha não fica salva no cadastro.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void salvarAcesso();
+            }}
+          >
+            <Campo label="E-mail">
+              <Input
+                type="email"
+                value={emailAcesso}
+                onChange={(e) => setEmailAcesso(e.target.value)}
+                required
+              />
+            </Campo>
+            <Campo label="Senha">
+              <Input
+                type="password"
+                value={senhaAcesso}
+                onChange={(e) => setSenhaAcesso(e.target.value)}
+                minLength={6}
+                required
+              />
+            </Campo>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAcessoParceiro(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={busy}>
+                Salvar acesso
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogoParceiro} onOpenChange={setDialogoParceiro}>
         <DialogContent>

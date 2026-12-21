@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -123,19 +124,29 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  /** A área do parceiro não usa cabeçalho, carrinho, rodapé nem chat da loja. */
+  const areaParceiro = path === "/parceiros" || path.startsWith("/parceiros/");
 
   return (
     <QueryClientProvider client={queryClient}>
       <CarrinhoProvider>
-        <div className="flex min-h-screen flex-col">
-          <SiteHeader />
-          <main className="flex-1">
+        {areaParceiro ? (
+          <>
             <Outlet />
-          </main>
-          <SiteFooter />
-          <SprintChat />
-          <Toaster richColors position="top-right" />
-        </div>
+            <Toaster richColors position="top-right" />
+          </>
+        ) : (
+          <div className="flex min-h-screen flex-col">
+            <SiteHeader />
+            <main className="flex-1">
+              <Outlet />
+            </main>
+            <SiteFooter />
+            <SprintChat />
+            <Toaster richColors position="top-right" />
+          </div>
+        )}
       </CarrinhoProvider>
     </QueryClientProvider>
   );

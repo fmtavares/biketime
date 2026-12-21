@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-type Role = "admin" | "vendedor" | "tecnico" | "cliente" | "user";
+type Role = "admin" | "vendedor" | "tecnico" | "cliente" | "parceiro" | "user";
 
 interface AuthState {
   user: User | null;

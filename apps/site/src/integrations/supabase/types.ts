@@ -140,6 +140,248 @@ export type Database = {
         }
         Relationships: []
       }
+      parceiros: {
+        Row: {
+          id: string
+          nome: string
+          ativo: boolean
+          created_at: string
+          email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          id?: string
+          nome: string
+          ativo?: boolean
+          created_at?: string
+          email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          id?: string
+          nome?: string
+          ativo?: boolean
+          created_at?: string
+          email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      marcas_bikes: {
+        Row: { created_at: string; id: string; nome: string }
+        Insert: { created_at?: string; id?: string; nome: string }
+        Update: { created_at?: string; id?: string; nome?: string }
+        Relationships: []
+      }
+      bike_categorias: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome: string
+          ordem: number
+          slug: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome: string
+          ordem?: number
+          slug: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome?: string
+          ordem?: number
+          slug?: string
+        }
+        Relationships: []
+      }
+      tamanho_grades: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome: string
+          ordem: number
+          slug: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome: string
+          ordem?: number
+          slug: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome?: string
+          ordem?: number
+          slug?: string
+        }
+        Relationships: []
+      }
+      tamanho_grade_itens: {
+        Row: { grade_id: string; id: string; ordem: number; valor: string }
+        Insert: { grade_id: string; id?: string; ordem?: number; valor: string }
+        Update: { grade_id?: string; id?: string; ordem?: number; valor?: string }
+        Relationships: [
+          {
+            foreignKeyName: "tamanho_grade_itens_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "tamanho_grades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bikes_estoque: {
+        Row: {
+          acessorios: string | null
+          ano: number | null
+          canote: string | null
+          categoria: string | null
+          condicao: string | null
+          cor: string | null
+          created_at: string
+          created_by: string | null
+          data_entrada: string
+          fornecedor: string | null
+          foto_cambio_frente: string | null
+          foto_cambio_traseiro: string | null
+          foto_completa: string | null
+          foto_freio: string | null
+          foto_numero_serie: string | null
+          fotos: string[] | null
+          freios: string | null
+          garantia: string | null
+          grupo: string | null
+          guidao: string | null
+          historico_manutencao: string | null
+          id: string
+          marca: string
+          material_quadro: string | null
+          medidor_potencia: string | null
+          modelo: string
+          modelo_grupo: string | null
+          numero_serie: string | null
+          observacoes_tecnicas: string | null
+          parceiro_id: string | null
+          pedivela: string | null
+          peso: number | null
+          pneus: string | null
+          quilometragem: number | null
+          relacao: string | null
+          rodas: string | null
+          sku: string | null
+          status: Database["public"]["Enums"]["bike_estoque_status"]
+          suspensao: string | null
+          tamanho: string | null
+          updated_at: string
+          valor_mercado: number | null
+          valor_proposto: number | null
+          visivel_ecommerce: boolean
+        }
+        Insert: {
+          acessorios?: string | null
+          ano?: number | null
+          canote?: string | null
+          categoria?: string | null
+          condicao?: string | null
+          cor?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_entrada?: string
+          fornecedor?: string | null
+          foto_cambio_frente?: string | null
+          foto_cambio_traseiro?: string | null
+          foto_completa?: string | null
+          foto_freio?: string | null
+          foto_numero_serie?: string | null
+          fotos?: string[] | null
+          freios?: string | null
+          garantia?: string | null
+          grupo?: string | null
+          guidao?: string | null
+          historico_manutencao?: string | null
+          id?: string
+          marca: string
+          material_quadro?: string | null
+          medidor_potencia?: string | null
+          modelo: string
+          modelo_grupo?: string | null
+          numero_serie?: string | null
+          observacoes_tecnicas?: string | null
+          parceiro_id?: string | null
+          pedivela?: string | null
+          peso?: number | null
+          pneus?: string | null
+          quilometragem?: number | null
+          relacao?: string | null
+          rodas?: string | null
+          sku?: string | null
+          status?: Database["public"]["Enums"]["bike_estoque_status"]
+          suspensao?: string | null
+          tamanho?: string | null
+          updated_at?: string
+          valor_mercado?: number | null
+          valor_proposto?: number | null
+          visivel_ecommerce?: boolean
+        }
+        Update: {
+          acessorios?: string | null
+          ano?: number | null
+          canote?: string | null
+          categoria?: string | null
+          condicao?: string | null
+          cor?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_entrada?: string
+          fornecedor?: string | null
+          foto_cambio_frente?: string | null
+          foto_cambio_traseiro?: string | null
+          foto_completa?: string | null
+          foto_freio?: string | null
+          foto_numero_serie?: string | null
+          fotos?: string[] | null
+          freios?: string | null
+          garantia?: string | null
+          grupo?: string | null
+          guidao?: string | null
+          historico_manutencao?: string | null
+          id?: string
+          marca?: string
+          material_quadro?: string | null
+          medidor_potencia?: string | null
+          modelo?: string
+          modelo_grupo?: string | null
+          numero_serie?: string | null
+          observacoes_tecnicas?: string | null
+          parceiro_id?: string | null
+          pedivela?: string | null
+          peso?: number | null
+          pneus?: string | null
+          quilometragem?: number | null
+          relacao?: string | null
+          rodas?: string | null
+          sku?: string | null
+          status?: Database["public"]["Enums"]["bike_estoque_status"]
+          suspensao?: string | null
+          tamanho?: string | null
+          updated_at?: string
+          valor_mercado?: number | null
+          valor_proposto?: number | null
+          visivel_ecommerce?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       loja_bikes: {
@@ -186,7 +428,14 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "vendedor" | "tecnico" | "cliente" | "parceiro"
+      bike_estoque_status:
+        | "em_estoque"
+        | "reservada"
+        | "vendida"
+        | "em_montagem"
+        | "em_transito"
+        | "consignada"
     }
     CompositeTypes: {
       [_ in never]: never

@@ -52,9 +52,13 @@ function LoginPage() {
         if (uid) {
           const { data: staff } = await supabase.rpc("is_staff", { _user_id: uid });
           if (staff !== true) {
+            const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", uid);
+            const ehParceiro = (papeis ?? []).some((r) => r.role === "parceiro");
             await supabase.auth.signOut();
             throw new Error(
-              "Este login é do portal do cliente. Use o site biketime.com.br para entrar.",
+              ehParceiro
+                ? "Este login é do parceiro. Use biketime.com.br/parceiros para entrar."
+                : "Este login é do portal do cliente. Use o site biketime.com.br para entrar.",
             );
           }
         }
