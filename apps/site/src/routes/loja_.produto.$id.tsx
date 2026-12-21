@@ -9,6 +9,7 @@ import { CompartilharShowroom } from "@/components/compartilhar-showroom";
 import {
   fotoProduto,
   whatsappInteresseProduto,
+  precoVitrine,
   tituloCompartilharProduto,
   descricaoCompartilharProduto,
   textoCompartilharProduto,
@@ -155,8 +156,12 @@ function LojaProdutoDetalhePage() {
 
           <div className="mt-8">
             <PrecoShowroom
+              normal={produto.preco_venda}
+              promocional={produto.valor_promocional}
               valorMercado={produto.valor_mercado}
-              valorPromocional={produto.preco_venda}
+              descontoPixPct={produto.desconto_pix_pct}
+              divideCartao={produto.divide_cartao}
+              parcelasMax={produto.parcelas_max}
               size="detalhe"
             />
           </div>
@@ -225,7 +230,11 @@ function LojaProdutoDetalhePage() {
                   nome: produto.nome,
                   tamanho: tamanhoEfetivo || null,
                   quantidade: 1,
-                  preco: Number(produto.preco_venda) || 0,
+                  preco: precoVitrine({
+                    normal: produto.preco_venda,
+                    promocional: produto.valor_promocional,
+                    valorMercado: produto.valor_mercado,
+                  }).cartao,
                   foto,
                 });
                 toast.success("Produto adicionado ao carrinho");

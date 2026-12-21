@@ -68,6 +68,10 @@ export type BikeParceiroForm = {
   acessorios: string;
   valor_mercado: string;
   valor_proposto: string;
+  valor_promocional: string;
+  divide_cartao: boolean;
+  parcelas_max: string;
+  desconto_pix_pct: string;
   observacoes_tecnicas: string;
   visivel_ecommerce: boolean;
 };
@@ -103,6 +107,10 @@ export function formBikeVazio(): BikeParceiroForm {
     acessorios: "",
     valor_mercado: "",
     valor_proposto: "",
+    valor_promocional: "",
+    divide_cartao: false,
+    parcelas_max: "12",
+    desconto_pix_pct: "3",
     observacoes_tecnicas: "",
     visivel_ecommerce: false,
   };
@@ -141,6 +149,10 @@ export function formDaBike(bike: BikeParceiro): BikeParceiroForm {
     acessorios: bike.acessorios ?? "",
     valor_mercado: bike.valor_mercado != null ? String(bike.valor_mercado) : "",
     valor_proposto: bike.valor_proposto != null ? String(bike.valor_proposto) : "",
+    valor_promocional: bike.valor_promocional != null ? String(bike.valor_promocional) : "",
+    divide_cartao: !!bike.divide_cartao,
+    parcelas_max: bike.parcelas_max != null ? String(bike.parcelas_max) : "12",
+    desconto_pix_pct: bike.desconto_pix_pct != null ? String(bike.desconto_pix_pct) : "3",
     observacoes_tecnicas: bike.observacoes_tecnicas ?? "",
     visivel_ecommerce: !!bike.visivel_ecommerce,
   };
@@ -180,6 +192,10 @@ export function payloadDaBike(form: BikeParceiroForm) {
     acessorios: form.acessorios.trim() || null,
     valor_mercado: num(form.valor_mercado),
     valor_proposto: num(form.valor_proposto),
+    valor_promocional: num(form.valor_promocional),
+    divide_cartao: form.divide_cartao,
+    parcelas_max: form.divide_cartao ? Number(form.parcelas_max) || 12 : null,
+    desconto_pix_pct: form.desconto_pix_pct.trim() === "" ? 3 : Number(form.desconto_pix_pct),
     observacoes_tecnicas: form.observacoes_tecnicas.trim() || null,
     visivel_ecommerce: form.visivel_ecommerce,
   };
@@ -308,6 +324,7 @@ export function ParceiroBikeForm({
               <option value="">—</option>
               <option value="nova">Nova</option>
               <option value="seminova">Seminova</option>
+              <option value="usada">Usada</option>
             </select>
           </Campo>
         </CardContent>
@@ -339,7 +356,7 @@ export function ParceiroBikeForm({
               onChange={(e) => set("valor_mercado", e.target.value)}
             />
           </Campo>
-          <Campo label="Valor de venda">
+          <Campo label="Valor normal">
             <Input
               type="number"
               step="0.01"
@@ -347,6 +364,49 @@ export function ParceiroBikeForm({
               onChange={(e) => set("valor_proposto", e.target.value)}
             />
           </Campo>
+          <Campo label="Valor promocional">
+            <Input
+              type="number"
+              step="0.01"
+              value={form.valor_promocional}
+              onChange={(e) => set("valor_promocional", e.target.value)}
+            />
+          </Campo>
+          <Campo label="Desconto no Pix %">
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={form.desconto_pix_pct}
+              onChange={(e) => set("desconto_pix_pct", e.target.value)}
+            />
+          </Campo>
+          <div className="flex items-center gap-3 md:col-span-2">
+            <input
+              id="divide_cartao"
+              type="checkbox"
+              checked={form.divide_cartao}
+              onChange={(e) => set("divide_cartao", e.target.checked)}
+              className="size-4 rounded border-input"
+            />
+            <Label htmlFor="divide_cartao">Divide no cartão</Label>
+          </div>
+          {form.divide_cartao && (
+            <Campo label="Máximo de parcelas">
+              <select
+                value={form.parcelas_max || "12"}
+                onChange={(e) => set("parcelas_max", e.target.value)}
+                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              >
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                  <option key={n} value={n}>
+                    {n}x
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          )}
         </CardContent>
       </Card>
 

@@ -171,6 +171,8 @@ export type Database = {
           custo_bike: number
           custos_adicionais: number
           data_entrada: string
+          desconto_pix_pct: number
+          divide_cartao: boolean
           fornecedor: string | null
           foto_cambio_frente: string | null
           foto_cambio_traseiro: string | null
@@ -198,6 +200,7 @@ export type Database = {
           override_imposto_venda_pct: number | null
           override_markup_pct: number | null
           override_taxa_financeira_pct: number | null
+          parcelas_max: number | null
           parceiro_id: string | null
           pedivela: string | null
           peso: number | null
@@ -214,6 +217,7 @@ export type Database = {
           updated_at: string
           valor_mercado: number | null
           valor_minimo: number | null
+          valor_promocional: number | null
           valor_proposto: number | null
           visivel_ecommerce: boolean
         }
@@ -229,6 +233,8 @@ export type Database = {
           custo_bike?: number
           custos_adicionais?: number
           data_entrada?: string
+          desconto_pix_pct?: number
+          divide_cartao?: boolean
           fornecedor?: string | null
           foto_cambio_frente?: string | null
           foto_cambio_traseiro?: string | null
@@ -256,6 +262,7 @@ export type Database = {
           override_imposto_venda_pct?: number | null
           override_markup_pct?: number | null
           override_taxa_financeira_pct?: number | null
+          parcelas_max?: number | null
           parceiro_id?: string | null
           pedivela?: string | null
           peso?: number | null
@@ -272,6 +279,7 @@ export type Database = {
           updated_at?: string
           valor_mercado?: number | null
           valor_minimo?: number | null
+          valor_promocional?: number | null
           valor_proposto?: number | null
           visivel_ecommerce?: boolean
         }
@@ -287,6 +295,8 @@ export type Database = {
           custo_bike?: number
           custos_adicionais?: number
           data_entrada?: string
+          desconto_pix_pct?: number
+          divide_cartao?: boolean
           fornecedor?: string | null
           foto_cambio_frente?: string | null
           foto_cambio_traseiro?: string | null
@@ -314,6 +324,7 @@ export type Database = {
           override_imposto_venda_pct?: number | null
           override_markup_pct?: number | null
           override_taxa_financeira_pct?: number | null
+          parcelas_max?: number | null
           parceiro_id?: string | null
           pedivela?: string | null
           peso?: number | null
@@ -330,6 +341,7 @@ export type Database = {
           updated_at?: string
           valor_mercado?: number | null
           valor_minimo?: number | null
+          valor_promocional?: number | null
           valor_proposto?: number | null
           visivel_ecommerce?: boolean
         }
@@ -1625,11 +1637,15 @@ export type Database = {
           nome: string
           observacoes: string | null
           preco_venda: number
+          desconto_pix_pct: number
+          divide_cartao: boolean
+          parcelas_max: number | null
           sku: string | null
           unidade: string | null
           updated_at: string
           valor_mercado: number | null
           valor_minimo: number | null
+          valor_promocional: number | null
           visivel_ecommerce: boolean
         }
         Insert: {
@@ -1654,11 +1670,15 @@ export type Database = {
           nome: string
           observacoes?: string | null
           preco_venda?: number
+          desconto_pix_pct?: number
+          divide_cartao?: boolean
+          parcelas_max?: number | null
           sku?: string | null
           unidade?: string | null
           updated_at?: string
           valor_mercado?: number | null
           valor_minimo?: number | null
+          valor_promocional?: number | null
           visivel_ecommerce?: boolean
         }
         Update: {
@@ -1683,11 +1703,15 @@ export type Database = {
           nome?: string
           observacoes?: string | null
           preco_venda?: number
+          desconto_pix_pct?: number
+          divide_cartao?: boolean
+          parcelas_max?: number | null
           sku?: string | null
           unidade?: string | null
           updated_at?: string
           valor_mercado?: number | null
           valor_minimo?: number | null
+          valor_promocional?: number | null
           visivel_ecommerce?: boolean
         }
         Relationships: [

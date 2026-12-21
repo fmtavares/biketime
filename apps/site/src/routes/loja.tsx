@@ -454,8 +454,12 @@ function BikeCard({ bike }: { bike: LojaBike }) {
         </div>
         <div className="mt-4">
           <PrecoShowroom
+            normal={bike.valor_proposto}
+            promocional={bike.valor_promocional}
             valorMercado={bike.valor_mercado}
-            valorPromocional={bike.valor_proposto}
+            descontoPixPct={bike.desconto_pix_pct}
+            divideCartao={bike.divide_cartao}
+            parcelasMax={bike.parcelas_max}
             size="card"
           />
         </div>
@@ -497,8 +501,12 @@ function ProdutoCard({ produto }: { produto: LojaProduto }) {
         </div>
         <div className="mt-4">
           <PrecoShowroom
+            normal={produto.preco_venda}
+            promocional={produto.valor_promocional}
             valorMercado={produto.valor_mercado}
-            valorPromocional={produto.preco_venda}
+            descontoPixPct={produto.desconto_pix_pct}
+            divideCartao={produto.divide_cartao}
+            parcelasMax={produto.parcelas_max}
           />
         </div>
       </div>

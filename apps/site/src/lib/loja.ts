@@ -37,21 +37,118 @@ export function calcDesconto(
   return { mercado, promocional, descontoPct };
 }
 
+export type EntradaPrecoVitrine = {
+  normal?: number | null;
+  promocional?: number | null;
+  valorMercado?: number | null;
+  descontoPixPct?: number | null;
+  divideCartao?: boolean | null;
+  parcelasMax?: number | null;
+};
+
+export type PrecoVitrine = {
+  /** Preço riscado. É o normal quando há promocional, ou o mercado na reserva antiga. */
+  riscado: number | null;
+  /** Preço do cartão e do pedido: promocional válido, senão o normal. */
+  cartao: number;
+  descontoPct: number | null;
+  pix: number | null;
+  pixPct: number | null;
+  /** Vezes no cartão. Sem número no cadastro, fica 1. */
+  parcelas: number;
+  valorParcela: number | null;
+};
+
+/**
+ * Resolve o preço da vitrine.
+ * Promocional só vale se for maior que zero e menor que o normal.
+ * Sem promocional, o valor de mercado maior que o normal continua riscado.
+ * O Pix incide sobre o preço do cartão. Zero esconde a linha.
+ * Sem parcelamento informado, o cartão aparece como 1x.
+ */
+export function precoVitrine(entrada: EntradaPrecoVitrine): PrecoVitrine {
+  const normal = Number(entrada.normal) || 0;
+  const promo = Number(entrada.promocional) || 0;
+  const mercado = Number(entrada.valorMercado) || 0;
+  const promoValido = promo > 0 && normal > 0 && promo < normal;
+  const mercadoValido = !promoValido && mercado > normal && normal > 0;
+  const cartao = promoValido ? promo : normal;
+  const riscado = promoValido ? normal : mercadoValido ? mercado : null;
+  const descontoPct =
+    riscado && cartao > 0 && riscado > cartao
+      ? Math.round(((riscado - cartao) / riscado) * 100)
+      : null;
+  const pixPct = Math.min(100, Math.max(0, Number(entrada.descontoPixPct) || 0));
+  const pix =
+    pixPct > 0 && cartao > 0 ? Math.round(cartao * (1 - pixPct / 100) * 100) / 100 : null;
+  const max = Number(entrada.parcelasMax) || 0;
+  const parcelas = entrada.divideCartao && max >= 2 && max <= 12 ? max : 1;
+  const valorParcela = cartao > 0 ? Math.round((cartao / parcelas) * 100) / 100 : null;
+  return {
+    riscado,
+    cartao,
+    descontoPct,
+    pix,
+    pixPct: pix != null ? pixPct : null,
+    parcelas,
+    valorParcela,
+  };
+}
+
+/** Texto curto do preço que o cliente vê em destaque. */
+export function textoPrecoVitrine(preco: PrecoVitrine) {
+  if (preco.pix != null) return `${fmtPreco(preco.pix)} no Pix`;
+  return fmtPreco(preco.cartao);
+}
+
 /** Monta URL de WhatsApp com interesse na bike do showroom. */
-export function whatsappInteresse(bike: Pick<LojaBike, "marca" | "modelo" | "valor_proposto">) {
+export function whatsappInteresse(
+  bike: Pick<
+    LojaBike,
+    | "marca"
+    | "modelo"
+    | "valor_proposto"
+    | "valor_promocional"
+    | "valor_mercado"
+    | "desconto_pix_pct"
+  >,
+) {
   const nome = `${bike.marca} ${bike.modelo}`.trim();
-  const preco = fmtPreco(bike.valor_proposto);
+  const preco = textoPrecoVitrine(
+    precoVitrine({
+      normal: bike.valor_proposto,
+      promocional: bike.valor_promocional,
+      valorMercado: bike.valor_mercado,
+      descontoPixPct: bike.desconto_pix_pct,
+    }),
+  );
   const text = `Olá! Tenho interesse na bike: ${nome} — ${preco} (showroom BikeTime)`;
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
 /** Monta URL de WhatsApp com interesse em produto/acessório do showroom. */
 export function whatsappInteresseProduto(
-  produto: Pick<LojaProduto, "nome" | "marca" | "modelo" | "preco_venda">,
+  produto: Pick<
+    LojaProduto,
+    | "nome"
+    | "marca"
+    | "modelo"
+    | "preco_venda"
+    | "valor_promocional"
+    | "valor_mercado"
+    | "desconto_pix_pct"
+  >,
   tamanho?: string | null,
 ) {
   const nome = [produto.marca, produto.nome || produto.modelo].filter(Boolean).join(" ").trim();
-  const preco = fmtPreco(produto.preco_venda);
+  const preco = textoPrecoVitrine(
+    precoVitrine({
+      normal: produto.preco_venda,
+      promocional: produto.valor_promocional,
+      valorMercado: produto.valor_mercado,
+      descontoPixPct: produto.desconto_pix_pct,
+    }),
+  );
   const tam = tamanho?.trim() ? ` · Tam. ${tamanho.trim()}` : "";
   const text = `Olá! Tenho interesse no produto: ${nome}${tam} — ${preco} (showroom BikeTime)`;
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
@@ -64,7 +161,7 @@ export function fotoProduto(produto: Pick<LojaProduto, "fotos">) {
 
 /**
  * Retorna o texto da etiqueta de condição para o showroom
- * (seminova / usado). Null se for nova ou vazia.
+ * (seminova / usada). Null se for nova ou vazia.
  */
 export function etiquetaCondicao(condicao: string | null | undefined): string | null {
   const c = (condicao ?? "")
@@ -74,7 +171,7 @@ export function etiquetaCondicao(condicao: string | null | undefined): string | 
     .trim();
   if (!c) return null;
   if (c.includes("seminov")) return "Seminova";
-  if (c.includes("usad")) return "Usado";
+  if (c.includes("usad")) return "Usada";
   return null;
 }
 
@@ -99,7 +196,18 @@ export function tituloCompartilharBike(
 
 /** Descrição curta e marketeira para OG / Web Share (bike). */
 export function descricaoCompartilharBike(
-  bike: Pick<LojaBike, "ano" | "tamanho" | "cor" | "condicao" | "categoria" | "valor_proposto">,
+  bike: Pick<
+    LojaBike,
+    | "ano"
+    | "tamanho"
+    | "cor"
+    | "condicao"
+    | "categoria"
+    | "valor_proposto"
+    | "valor_promocional"
+    | "valor_mercado"
+    | "desconto_pix_pct"
+  >,
 ) {
   const meta = [
     bike.ano && String(bike.ano),
@@ -110,7 +218,16 @@ export function descricaoCompartilharBike(
   ]
     .filter(Boolean)
     .join(" · ");
-  const preco = bike.valor_proposto ? fmtPreco(bike.valor_proposto) : null;
+  const preco = bike.valor_proposto
+    ? textoPrecoVitrine(
+        precoVitrine({
+          normal: bike.valor_proposto,
+          promocional: bike.valor_promocional,
+          valorMercado: bike.valor_mercado,
+          descontoPixPct: bike.desconto_pix_pct,
+        }),
+      )
+    : null;
   const partes = [
     meta || null,
     preco ? `${preco} no showroom BikeTime` : "Disponível no showroom BikeTime",
@@ -135,10 +252,28 @@ export function tituloCompartilharProduto(
 
 /** Descrição curta para OG / Web Share (produto). */
 export function descricaoCompartilharProduto(
-  produto: Pick<LojaProduto, "categoria" | "modelo" | "preco_venda" | "descricao">,
+  produto: Pick<
+    LojaProduto,
+    | "categoria"
+    | "modelo"
+    | "preco_venda"
+    | "descricao"
+    | "valor_promocional"
+    | "valor_mercado"
+    | "desconto_pix_pct"
+  >,
 ) {
   const meta = [produto.categoria, produto.modelo].filter(Boolean).join(" · ");
-  const preco = produto.preco_venda ? fmtPreco(produto.preco_venda) : null;
+  const preco = produto.preco_venda
+    ? textoPrecoVitrine(
+        precoVitrine({
+          normal: produto.preco_venda,
+          promocional: produto.valor_promocional,
+          valorMercado: produto.valor_mercado,
+          descontoPixPct: produto.desconto_pix_pct,
+        }),
+      )
+    : null;
   const gancho =
     produto.descricao?.trim().split(/\n/)[0]?.slice(0, 120) ||
     (preco ? `${preco} no showroom BikeTime` : "Disponível no showroom BikeTime");

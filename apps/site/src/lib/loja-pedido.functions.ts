@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { precoVitrine } from "@/lib/loja";
 
 const itemSchema = z.object({
   tipo: z.enum(["bike", "produto"]),
@@ -120,7 +121,7 @@ async function cotar(itens: ItemEntrada[], codigo?: string) {
       if (!item.bikeEstoqueId) return { ok: false as const, error: "Bike inválida no carrinho." };
       const { data } = await db
         .from("loja_bikes")
-        .select("id, marca, modelo, valor_proposto, tamanho")
+        .select("id, marca, modelo, valor_proposto, valor_promocional, tamanho")
         .eq("id", item.bikeEstoqueId)
         .maybeSingle();
       if (!data) return { ok: false as const, error: "Uma bike do carrinho saiu do showroom." };
@@ -132,7 +133,10 @@ async function cotar(itens: ItemEntrada[], codigo?: string) {
         nome: `${data.marca} ${data.modelo}`.trim(),
         tamanho: data.tamanho ?? null,
         quantidade: 1,
-        preco_unitario: Number(data.valor_proposto) || 0,
+        preco_unitario: precoVitrine({
+          normal: data.valor_proposto,
+          promocional: data.valor_promocional,
+        }).cartao,
       });
       continue;
     }
@@ -140,7 +144,7 @@ async function cotar(itens: ItemEntrada[], codigo?: string) {
     if (!item.produtoId) return { ok: false as const, error: "Produto inválido no carrinho." };
     const { data } = await db
       .from("loja_produtos")
-      .select("id, nome, preco_venda")
+      .select("id, nome, preco_venda, valor_promocional")
       .eq("id", item.produtoId)
       .maybeSingle();
     if (!data) return { ok: false as const, error: "Um produto do carrinho saiu do showroom." };
@@ -175,7 +179,10 @@ async function cotar(itens: ItemEntrada[], codigo?: string) {
       nome: data.nome,
       tamanho,
       quantidade: item.quantidade,
-      preco_unitario: Number(data.preco_venda) || 0,
+      preco_unitario: precoVitrine({
+        normal: data.preco_venda,
+        promocional: data.valor_promocional,
+      }).cartao,
     });
   }
 

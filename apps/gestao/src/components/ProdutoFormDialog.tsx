@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/ImageCropDialog";
 import { slugifyNome } from "@/lib/produto-categoria";
 import { gerarProximoSku } from "@/lib/produto-sku";
+import { VitrinePrecoFields } from "@/components/VitrinePrecoFields";
 
 const NOVA_CATEGORIA = "__nova_cat__";
 const NOVA_MARCA = "__nova_marca__";
@@ -81,6 +82,10 @@ type Produto = {
   custo: number;
   /** Valor de referência de mercado (não altera markup/venda). */
   valor_mercado: number;
+  valor_promocional: number;
+  divide_cartao: boolean;
+  parcelas_max: number;
+  desconto_pix_pct: number;
   /** Markup % (UI) — valor proposto = custo × (1 + markup%/100). */
   markup_pct: number;
   sku: string;
@@ -109,6 +114,10 @@ const empty: Produto = {
   preco_venda: 0,
   custo: 0,
   valor_mercado: 0,
+  valor_promocional: 0,
+  divide_cartao: false,
+  parcelas_max: 12,
+  desconto_pix_pct: 3,
   markup_pct: 0,
   sku: "",
   estoque_atual: 0,
@@ -255,6 +264,10 @@ export function ProdutoFormDialog({
           custo,
           preco_venda,
           valor_mercado,
+          valor_promocional: Number(produto.valor_promocional) || 0,
+          divide_cartao: !!produto.divide_cartao,
+          parcelas_max: Number(produto.parcelas_max) || 12,
+          desconto_pix_pct: produto.desconto_pix_pct == null ? 3 : Number(produto.desconto_pix_pct),
           markup_pct: markupFrom(custo, preco_venda),
         });
         setCatSelect(catId);
@@ -523,6 +536,10 @@ export function ProdutoFormDialog({
       preco_venda: Number(form.preco_venda) || 0,
       custo: Number(form.custo) || 0,
       valor_mercado: Number(form.valor_mercado) || null,
+      valor_promocional: Number(form.valor_promocional) || null,
+      divide_cartao: !!form.divide_cartao,
+      parcelas_max: form.divide_cartao ? Number(form.parcelas_max) || 12 : null,
+      desconto_pix_pct: Number(form.desconto_pix_pct) || 0,
       sku,
       // Com grade o trigger recalcula; sem grade usa o campo manual
       estoque_atual: temGrade
@@ -807,6 +824,25 @@ export function ProdutoFormDialog({
                     markup_pct: markupFrom(f.custo, v),
                   }));
                 }}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <VitrinePrecoFields
+                valor={{
+                  valorPromocional: form.valor_promocional || null,
+                  divideCartao: form.divide_cartao,
+                  parcelasMax: form.divide_cartao ? form.parcelas_max : null,
+                  descontoPixPct: form.desconto_pix_pct,
+                }}
+                onChange={(next) =>
+                  setForm((f) => ({
+                    ...f,
+                    valor_promocional: next.valorPromocional ?? 0,
+                    divide_cartao: next.divideCartao,
+                    parcelas_max: next.parcelasMax ?? 12,
+                    desconto_pix_pct: next.descontoPixPct,
+                  }))
+                }
               />
             </div>
             <div className="space-y-1.5">

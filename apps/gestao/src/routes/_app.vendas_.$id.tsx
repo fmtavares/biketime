@@ -16,6 +16,7 @@ import { Trash2, Send, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { ImageCropDialog } from "@/components/ImageCropDialog";
 import { CategoriaBikeSelect } from "@/components/CategoriaBikeSelect";
 import { TamanhoSelect } from "@/components/TamanhoSelect";
+import { VitrinePrecoFields } from "@/components/VitrinePrecoFields";
 
 export const Route = createFileRoute("/_app/vendas_/$id")({ component: BikeEstoqueDetail });
 
@@ -125,7 +126,8 @@ function BikeEstoqueDetail() {
     } = edit;
     const moneyKeys = [
       "custo_bike", "frete", "seguro", "montagem", "revisao_inicial", "custos_adicionais",
-      "valor_mercado", "valor_proposto", "valor_minimo",
+      "valor_mercado", "valor_proposto", "valor_promocional", "valor_minimo",
+      "desconto_pix_pct", "parcelas_max",
       "override_icms_pct", "override_imposto_venda_pct", "override_taxa_financeira_pct",
       "override_comissao_pct", "override_markup_pct", "peso", "quilometragem", "ano",
     ];
@@ -136,6 +138,9 @@ function BikeEstoqueDetail() {
         rest[k] = Number.isFinite(n) ? n : null;
       }
     }
+    rest.divide_cartao = !!rest.divide_cartao;
+    rest.parcelas_max = rest.divide_cartao ? Number(rest.parcelas_max) || 12 : null;
+    if (rest.desconto_pix_pct == null) rest.desconto_pix_pct = 3;
 
     const { data: saved, error } = await supabase
       .from("bikes_estoque")
@@ -421,6 +426,7 @@ function BikeEstoqueDetail() {
                   <option value="">—</option>
                   <option value="nova">Nova</option>
                   <option value="seminova">Seminova</option>
+                  <option value="usada">Usada</option>
                 </select>
               </div>
               <div className="md:col-span-3">
@@ -438,6 +444,27 @@ function BikeEstoqueDetail() {
                   disabled={!isAdmin}
                   value={edit.observacoes_tecnicas ?? ""}
                   onChange={(e) => setEdf("observacoes_tecnicas", e.target.value)}
+                />
+              </div>
+              <div className="md:col-span-3">
+                <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">Vitrine</p>
+                <VitrinePrecoFields
+                  disabled={!isAdmin}
+                  valor={{
+                    valorPromocional: edit.valor_promocional == null ? null : Number(edit.valor_promocional),
+                    divideCartao: !!edit.divide_cartao,
+                    parcelasMax: edit.parcelas_max == null ? null : Number(edit.parcelas_max),
+                    descontoPixPct: edit.desconto_pix_pct == null ? 3 : Number(edit.desconto_pix_pct),
+                  }}
+                  onChange={(next) =>
+                    setEdit((f: any) => ({
+                      ...f,
+                      valor_promocional: next.valorPromocional,
+                      divide_cartao: next.divideCartao,
+                      parcelas_max: next.parcelasMax,
+                      desconto_pix_pct: next.descontoPixPct,
+                    }))
+                  }
                 />
               </div>
               <div className="flex items-center gap-3 md:col-span-3 pt-2">

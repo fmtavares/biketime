@@ -7,6 +7,7 @@ import { PrecoShowroom } from "@/components/preco-showroom";
 import { CompartilharShowroom } from "@/components/compartilhar-showroom";
 import {
   whatsappInteresse,
+  precoVitrine,
   etiquetaCondicao,
   tituloCompartilharBike,
   descricaoCompartilharBike,
@@ -125,8 +126,12 @@ function LojaDetalhePage() {
 
           <div className="mt-8">
             <PrecoShowroom
+              normal={bike.valor_proposto}
+              promocional={bike.valor_promocional}
               valorMercado={bike.valor_mercado}
-              valorPromocional={bike.valor_proposto}
+              descontoPixPct={bike.desconto_pix_pct}
+              divideCartao={bike.divide_cartao}
+              parcelasMax={bike.parcelas_max}
               size="detalhe"
             />
           </div>
@@ -148,7 +153,11 @@ function LojaDetalhePage() {
                   nome,
                   tamanho: bike.tamanho,
                   quantidade: 1,
-                  preco: Number(bike.valor_proposto) || 0,
+                  preco: precoVitrine({
+                    normal: bike.valor_proposto,
+                    promocional: bike.valor_promocional,
+                    valorMercado: bike.valor_mercado,
+                  }).cartao,
                   foto: bike.foto_completa,
                 });
                 toast.success("Bike adicionada ao carrinho");

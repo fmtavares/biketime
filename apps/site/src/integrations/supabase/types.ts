@@ -252,6 +252,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           data_entrada: string
+          desconto_pix_pct: number
+          divide_cartao: boolean
           fornecedor: string | null
           foto_cambio_frente: string | null
           foto_cambio_traseiro: string | null
@@ -272,6 +274,7 @@ export type Database = {
           modelo_grupo: string | null
           numero_serie: string | null
           observacoes_tecnicas: string | null
+          parcelas_max: number | null
           parceiro_id: string | null
           pedivela: string | null
           peso: number | null
@@ -285,6 +288,7 @@ export type Database = {
           tamanho: string | null
           updated_at: string
           valor_mercado: number | null
+          valor_promocional: number | null
           valor_proposto: number | null
           visivel_ecommerce: boolean
         }
@@ -298,6 +302,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           data_entrada?: string
+          desconto_pix_pct?: number
+          divide_cartao?: boolean
           fornecedor?: string | null
           foto_cambio_frente?: string | null
           foto_cambio_traseiro?: string | null
@@ -318,6 +324,7 @@ export type Database = {
           modelo_grupo?: string | null
           numero_serie?: string | null
           observacoes_tecnicas?: string | null
+          parcelas_max?: number | null
           parceiro_id?: string | null
           pedivela?: string | null
           peso?: number | null
@@ -331,6 +338,7 @@ export type Database = {
           tamanho?: string | null
           updated_at?: string
           valor_mercado?: number | null
+          valor_promocional?: number | null
           valor_proposto?: number | null
           visivel_ecommerce?: boolean
         }
@@ -344,6 +352,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           data_entrada?: string
+          desconto_pix_pct?: number
+          divide_cartao?: boolean
           fornecedor?: string | null
           foto_cambio_frente?: string | null
           foto_cambio_traseiro?: string | null
@@ -364,6 +374,7 @@ export type Database = {
           modelo_grupo?: string | null
           numero_serie?: string | null
           observacoes_tecnicas?: string | null
+          parcelas_max?: number | null
           parceiro_id?: string | null
           pedivela?: string | null
           peso?: number | null
@@ -377,6 +388,7 @@ export type Database = {
           tamanho?: string | null
           updated_at?: string
           valor_mercado?: number | null
+          valor_promocional?: number | null
           valor_proposto?: number | null
           visivel_ecommerce?: boolean
         }
@@ -398,6 +410,10 @@ export type Database = {
           valor_proposto: number | null
           foto_completa: string | null
           observacoes_tecnicas: string | null
+          valor_promocional: number | null
+          divide_cartao: boolean | null
+          parcelas_max: number | null
+          desconto_pix_pct: number | null
         }
         Relationships: []
       }
@@ -414,6 +430,10 @@ export type Database = {
           fotos: string[] | null
           observacoes: string | null
           valor_mercado: number | null
+          valor_promocional: number | null
+          divide_cartao: boolean | null
+          parcelas_max: number | null
+          desconto_pix_pct: number | null
         }
         Relationships: []
       }

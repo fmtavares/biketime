@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Sparkles, Loader2 } from "lucide-react";
 import { CategoriaBikeSelect } from "@/components/CategoriaBikeSelect";
 import { TamanhoSelect } from "@/components/TamanhoSelect";
+import { VitrinePrecoFields } from "@/components/VitrinePrecoFields";
 
 export const Route = createFileRoute("/_app/vendas/nova")({ component: NovaBike });
 
@@ -47,6 +48,10 @@ function NovaBike() {
     data_entrada: new Date().toISOString().slice(0, 10),
     custo_bike: 0, frete: 0, custos_adicionais: 0,
     visivel_ecommerce: false,
+    valor_promocional: null,
+    divide_cartao: false,
+    parcelas_max: null,
+    desconto_pix_pct: 3,
   });
 
   const { data: marcas } = useQuery({
@@ -82,7 +87,14 @@ function NovaBike() {
     e.preventDefault();
     if (!form.marca || !form.modelo) return toast.error("Marca e modelo obrigatórios");
     setSaving(true);
-    const payload = { ...form, valor_proposto: valor_proposto_calc || null };
+    const payload = {
+      ...form,
+      valor_proposto: valor_proposto_calc || null,
+      valor_promocional: form.valor_promocional ? Number(form.valor_promocional) : null,
+      divide_cartao: !!form.divide_cartao,
+      parcelas_max: form.divide_cartao ? Number(form.parcelas_max) || 12 : null,
+      desconto_pix_pct: form.desconto_pix_pct == null || form.desconto_pix_pct === "" ? 3 : Number(form.desconto_pix_pct),
+    };
     const { data, error } = await supabase.from("bikes_estoque").insert(payload).select("id").single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -158,7 +170,7 @@ function NovaBike() {
           <Field label="Cor"><Input value={form.cor ?? ""} onChange={(e) => set("cor", e.target.value)} /></Field>
           <Field label="Condição">
             <select value={form.condicao ?? ""} onChange={(e) => set("condicao", e.target.value)} className="h-9 w-full rounded-md border bg-background px-3 text-sm">
-              <option value="">—</option><option value="nova">Nova</option><option value="seminova">Seminova</option>
+              <option value="">—</option><option value="nova">Nova</option><option value="seminova">Seminova</option><option value="usada">Usada</option>
             </select>
           </Field>
         </CardContent>
@@ -229,6 +241,29 @@ function NovaBike() {
         </CardHeader>
         <CardContent>
           <Textarea rows={5} value={form.observacoes_tecnicas ?? ""} onChange={(e) => set("observacoes_tecnicas", e.target.value)} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Vitrine</CardTitle></CardHeader>
+        <CardContent>
+          <VitrinePrecoFields
+            valor={{
+              valorPromocional: form.valor_promocional ?? null,
+              divideCartao: !!form.divide_cartao,
+              parcelasMax: form.parcelas_max ?? null,
+              descontoPixPct: form.desconto_pix_pct ?? 3,
+            }}
+            onChange={(next) =>
+              setForm((f: any) => ({
+                ...f,
+                valor_promocional: next.valorPromocional,
+                divide_cartao: next.divideCartao,
+                parcelas_max: next.parcelasMax,
+                desconto_pix_pct: next.descontoPixPct,
+              }))
+            }
+          />
         </CardContent>
       </Card>
 
