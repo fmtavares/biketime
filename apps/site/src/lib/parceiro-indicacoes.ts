@@ -63,6 +63,16 @@ export function somarIndicacoes(pedidos: IndicacaoParceiro[]) {
   };
 }
 
+/**
+ * As vendas mais recentes da listagem principal.
+ * A soma continua usando a lista inteira do filtro.
+ */
+export function cincoUltimas(pedidos: IndicacaoParceiro[], limite = 5) {
+  return [...pedidos]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, limite);
+}
+
 /** Quantos pedidos não cancelados já usaram o cupom. */
 export function usosDoCupom(pedidos: IndicacaoParceiro[], cupomId: string) {
   return pedidos.filter((p) => p.cupom_id === cupomId && p.status !== "cancelado").length;

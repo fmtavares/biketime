@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bike } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { BlocoRecolhivel } from "@/components/parceiro/BlocoRecolhivel";
 import { Button } from "@/components/ui/button";
 import { fmtPreco, precoVitrine } from "@/lib/loja";
 import {
@@ -49,6 +50,7 @@ function PrecoParceiro({
 function ParceiroBikesPage() {
   const [filtro, setFiltro] = useState<FiltroListaParceiro>(filtroListaVazio);
   const [ordem, setOrdem] = useState<ClassificacaoParceiro>("recentes");
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   const { data: bikes = [], isLoading } = useQuery({
     queryKey: ["parceiro-bikes"],
@@ -85,7 +87,9 @@ function ParceiroBikesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-bold">Minhas bikes</h2>
+          <h2 className="mb-1 inline-flex rounded-lg border border-primary/50 bg-primary/15 px-3 py-1 font-display text-xl font-bold text-white">
+            Minhas bikes
+          </h2>
           <p className="text-sm text-muted-foreground">
             {filtroPreenchido
               ? `${filtradas.length} de ${rotuloQuantidadeBikes(bikes.length)}`
@@ -98,6 +102,11 @@ function ParceiroBikesPage() {
       </div>
 
       {bikes.length > 0 && (
+        <BlocoRecolhivel
+          titulo="Filtros"
+          aberto={filtrosAbertos}
+          onToggle={() => setFiltrosAbertos((aberto) => !aberto)}
+        >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FiltroSelect
             label="Marca"
@@ -147,6 +156,7 @@ function ParceiroBikesPage() {
             </div>
           )}
         </div>
+        </BlocoRecolhivel>
       )}
 
       {isLoading ? (

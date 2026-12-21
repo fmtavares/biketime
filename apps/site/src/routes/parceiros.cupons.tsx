@@ -2,8 +2,10 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { BlocoRecolhivel } from "@/components/parceiro/BlocoRecolhivel";
 import { fmtPreco } from "@/lib/loja";
 import {
+  cincoUltimas,
   filtroIndicacaoVazio,
   passaFiltroIndicacao,
   somarIndicacoes,
@@ -45,6 +47,8 @@ function itensDaVenda(valor: unknown): ItemIndicacao[] {
  */
 function ParceiroCuponsPage() {
   const [filtro, setFiltro] = useState<FiltroIndicacao>(filtroIndicacaoVazio);
+  const [cuponsAbertos, setCuponsAbertos] = useState(false);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   const { data: cupons = [], isLoading: carregandoCupons } = useQuery({
     queryKey: ["parceiro-cupons"],
@@ -73,6 +77,7 @@ function ParceiroCuponsPage() {
     () => vendas.filter((venda) => passaFiltroIndicacao(venda, filtro)),
     [vendas, filtro],
   );
+  const lista = useMemo(() => cincoUltimas(visiveis), [visiveis]);
   const soma = useMemo(() => somarIndicacoes(visiveis), [visiveis]);
   const periodoInvalido = Boolean(filtro.de && filtro.ate && filtro.de > filtro.ate);
   const filtroAtivo = Boolean(filtro.cupomId || filtro.de || filtro.ate);
@@ -85,12 +90,19 @@ function ParceiroCuponsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="font-display text-xl font-bold">Cupons</h2>
+        <h2 className="mb-1 inline-flex rounded-lg border border-primary/50 bg-primary/15 px-3 py-1 font-display text-xl font-bold text-white">
+          Meus cupons
+        </h2>
         <p className="text-sm text-muted-foreground">
           Cupons cadastrados pela loja e as vendas de cada um. Pedido cancelado aparece na lista e fica fora da soma.
         </p>
       </header>
 
+      <BlocoRecolhivel
+        titulo="Cupons"
+        aberto={cuponsAbertos}
+        onToggle={() => setCuponsAbertos((aberto) => !aberto)}
+      >
       {carregandoCupons ? (
         <p className="text-sm text-muted-foreground">Carregando cupons…</p>
       ) : cupons.length === 0 ? (
@@ -98,18 +110,24 @@ function ParceiroCuponsPage() {
           Nenhum cupom cadastrado ainda.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {cupons.map((cupom) => {
             const usos = usosDoCupom(vendas, cupom.id);
             return (
-              <article key={cupom.id} className="rounded-xl border p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-semibold">{cupom.codigo}</p>
-                  <span className="text-xs text-muted-foreground">{cupom.ativo ? "Ativo" : "Inativo"}</span>
+              <article
+                key={cupom.id}
+                className={`rounded-lg border border-border bg-surface/70 px-3 py-2 ${cupom.ativo ? "" : "opacity-60"}`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="truncate text-sm font-semibold">{cupom.codigo}</p>
+                  <p className="shrink-0 text-sm font-semibold text-primary">
+                    {textoDescontoCupom(cupom.tipo, Number(cupom.valor))}
+                  </p>
                 </div>
-                <p className="mt-1 text-sm">{textoDescontoCupom(cupom.tipo, Number(cupom.valor))}</p>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Validade {textoValidadeCupom(cupom.valido_ate)}
+                <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                  {cupom.ativo ? "Ativo" : "Inativo"}
+                  {" · "}
+                  {textoValidadeCupom(cupom.valido_ate)}
                   {" · "}
                   {cupom.limite_usos == null ? "Sem limite" : `Limite ${cupom.limite_usos}`}
                   {" · "}
@@ -120,8 +138,14 @@ function ParceiroCuponsPage() {
           })}
         </div>
       )}
+      </BlocoRecolhivel>
 
-      <div className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <BlocoRecolhivel
+        titulo="Filtros"
+        aberto={filtrosAbertos}
+        onToggle={() => setFiltrosAbertos((aberto) => !aberto)}
+      >
+      <div className="grid gap-3 rounded-xl border border-border bg-surface/40 p-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="space-y-1 text-xs text-muted-foreground">
           Cupom
           <select
@@ -167,8 +191,9 @@ function ParceiroCuponsPage() {
       {periodoInvalido && (
         <p className="text-sm text-muted-foreground">A data inicial está depois da data final.</p>
       )}
+      </BlocoRecolhivel>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 rounded-xl border border-primary/50 bg-primary/15 px-3 py-3 sm:px-4">
         <Resumo rotulo="Pedidos" valor={String(soma.quantidade)} />
         <Resumo rotulo="Total vendido" valor={fmtPreco(soma.total)} />
         <Resumo rotulo="Desconto" valor={fmtPreco(soma.desconto)} />
@@ -187,10 +212,15 @@ function ParceiroCuponsPage() {
         <p className="text-sm text-muted-foreground">Nenhuma venda neste filtro.</p>
       ) : (
         <div className="grid gap-3">
-          {visiveis.map((venda) => (
+          {visiveis.length > lista.length && (
+            <p className="text-xs text-muted-foreground">
+              Mostrando as {lista.length} vendas mais recentes de {visiveis.length}.
+            </p>
+          )}
+          {lista.map((venda) => (
             <article
               key={venda.pedido_id}
-              className={`rounded-xl border p-4 ${venda.status === "cancelado" ? "opacity-60" : ""}`}
+              className={`rounded-xl border border-border bg-background p-3 ${venda.status === "cancelado" ? "opacity-60" : ""}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -226,12 +256,12 @@ function ParceiroCuponsPage() {
   );
 }
 
-/** Número do resumo no topo da listagem. */
+/** Um número da faixa de pedidos, total vendido e desconto. */
 function Resumo({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
-    <div className="rounded-xl border p-4">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">{rotulo}</p>
-      <p className="mt-1 text-lg font-bold">{valor}</p>
+    <div className="min-w-0">
+      <p className="text-[11px] uppercase tracking-wider text-primary">{rotulo}</p>
+      <p className="mt-0.5 truncate text-base font-bold sm:text-lg">{valor}</p>
     </div>
   );
 }

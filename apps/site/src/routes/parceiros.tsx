@@ -101,7 +101,7 @@ function ParceirosLayout() {
             )}
             {path !== "/parceiros/cupons" && (
               <Button asChild variant="outline" size="sm">
-                <Link to="/parceiros/cupons">Cupons</Link>
+                <Link to="/parceiros/cupons">Meus cupons</Link>
               </Button>
             )}
             <Button type="button" variant="ghost" size="sm" onClick={() => void sair()}>
