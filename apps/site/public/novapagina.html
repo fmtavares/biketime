@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Simulação · BikeTime Marketplace</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #16160f;
+        --fg: #fafaf4;
+        --surface: #1d1d16;
+        --elevated: #26261c;
+        --muted: #a3a396;
+        --border: rgba(255, 255, 255, 0.08);
+        --primary: #f0d24a;
+        --primary-fg: #16160f;
+        --radius: 16px;
+        --shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.6);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: Inter, system-ui, sans-serif;
+        background-image:
+          radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240, 210, 74, 0.08), transparent),
+          radial-gradient(ellipse 60% 50% at 100% 100%, rgba(240, 210, 74, 0.05), transparent);
+      }
+      h1, h2, h3 { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -0.02em; margin: 0; }
+      a { color: inherit; text-decoration: none; }
+      button, input, select { font: inherit; }
+      img { max-width: 100%; display: block; }
+
+      .wrap { width: min(1180px, calc(100% - 2.5rem)); margin: 0 auto; }
+
+      .banner {
+        background: rgba(240, 210, 74, 0.12);
+        border-bottom: 1px solid rgba(240, 210, 74, 0.28);
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        text-align: center;
+        padding: 8px 16px;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        backdrop-filter: blur(16px);
+        background: rgba(22, 22, 15, 0.88);
+        border-bottom: 1px solid var(--border);
+      }
+      .topo {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 72px;
+      }
+      .marca { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+      .marca img { height: 36px; width: auto; }
+      .marca span { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 18px; }
+      .busca-topo { flex: 1; }
+      .busca-topo input, .campo, select {
+        width: 100%;
+        height: 44px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--fg);
+        padding: 0 14px;
+      }
+      .busca-topo input:focus, .campo:focus, select:focus {
+        outline: 2px solid rgba(240, 210, 74, 0.45);
+        border-color: rgba(240, 210, 74, 0.5);
+      }
+      nav { display: flex; gap: 8px; flex-shrink: 0; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--fg);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-amarelo {
+        background: var(--primary);
+        color: var(--primary-fg);
+        border-color: var(--primary);
+      }
+      .btn:hover { filter: brightness(1.08); }
+
+      .hero { padding: 22px 0 0; }
+      .selo {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(240, 210, 74, 0.3);
+        background: rgba(240, 210, 74, 0.1);
+        color: var(--primary);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .selo i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--primary);
+      }
+      .hero h1 { margin-top: 10px; font-size: clamp(28px, 4vw, 40px); line-height: 1; }
+      .hero h1 em { font-style: normal; color: var(--primary); }
+      .hero p { margin: 8px 0 0; max-width: 520px; color: var(--muted); font-size: 15px; }
+
+      .barra-filtros {
+        position: sticky;
+        top: 72px;
+        z-index: 15;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 18px;
+        padding: 8px 0 10px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(22, 22, 15, 0.94);
+        backdrop-filter: blur(12px);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 16px;
+        overflow-x: auto;
+        flex: 1;
+        min-width: 0;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(240, 210, 74, 0.35) transparent;
+      }
+      .chips::-webkit-scrollbar { height: 4px; }
+      .chips::-webkit-scrollbar-thumb {
+        background: rgba(240, 210, 74, 0.35);
+        border-radius: 999px;
+      }
+      .chip {
+        flex-shrink: 0;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .chip.ativo {
+        color: var(--fg);
+        border-bottom-color: var(--primary);
+      }
+
+      .acoes-filtro {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .btn-filtros {
+        height: 34px;
+        padding: 0 12px;
+        font-size: 13px;
+      }
+      .btn-filtros.ativo {
+        border-color: rgba(240, 210, 74, 0.45);
+        color: var(--primary);
+      }
+      .btn-filtros .qtd {
+        display: inline-flex;
+        min-width: 18px;
+        height: 18px;
+        margin-left: 6px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        background: var(--primary);
+        color: var(--primary-fg);
+        font-size: 11px;
+      }
+      #ordem {
+        width: auto;
+        height: 34px;
+        border-radius: 999px;
+        padding: 0 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .painel-filtros {
+        display: none;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+        gap: 10px;
+        align-items: end;
+        padding: 12px 0 4px;
+      }
+      .painel-filtros.aberto { display: grid; }
+      .painel-filtros label {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+      .painel-filtros select { height: 38px; font-size: 13px; }
+      .limpar { height: 38px; font-size: 13px; }
+
+      .ativos {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 0;
+        margin-top: 8px;
+      }
+      .ativos:empty { display: none; }
+      .tag {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 0;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .tag:hover { color: var(--fg); }
+
+      .barra {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 0 12px;
+      }
+      .contagem { color: var(--muted); font-size: 13px; }
+      .contagem strong { color: var(--fg); }
+      .ver-todas {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 22px;
+        border-radius: 999px;
+        border: 1px solid rgba(240, 210, 74, 0.45);
+        color: var(--primary);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .ver-todas[hidden] { display: none; }
+      .fim-lista {
+        display: flex;
+        justify-content: center;
+        padding: 8px 0 40px;
+        scroll-margin-top: 180px;
+      }
+      .fim-lista:has(.ver-todas[hidden]) { display: none; }
+
+      .grade {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        padding-bottom: 20px;
+      }
+      .card {
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: rgba(29, 29, 22, 0.72);
+        box-shadow: var(--shadow);
+        transition: transform 0.2s ease, border-color 0.2s ease;
+      }
+      .card:hover { transform: translateY(-3px); border-color: rgba(240, 210, 74, 0.35); }
+      .foto {
+        position: relative;
+        aspect-ratio: 4 / 3;
+        background: #222218;
+        overflow: hidden;
+      }
+      .foto img { width: 100%; height: 100%; object-fit: cover; }
+      .foto .sem-foto {
+        height: 100%;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .etiqueta {
+        position: absolute;
+        left: 50%;
+        bottom: 12px;
+        transform: translateX(-50%);
+        background: var(--primary);
+        color: var(--primary-fg);
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .corpo { padding: 16px 16px 18px; }
+      .corpo h2 { font-size: 20px; line-height: 1.15; }
+      .meta { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+      .preco { margin-top: 14px; }
+      .riscado { color: var(--muted); text-decoration: line-through; font-size: 13px; }
+      .off {
+        display: inline-flex;
+        margin-left: 6px;
+        background: var(--primary);
+        color: var(--primary-fg);
+        border-radius: 999px;
+        padding: 1px 7px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .cartao { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+      .destaque {
+        margin-top: 2px;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--primary);
+      }
+      .destaque small { font-size: 13px; font-weight: 600; margin-left: 4px; }
+
+      .aviso, .vazio, .carregando {
+        grid-column: 1 / -1;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        padding: 28px;
+        color: var(--muted);
+        text-align: center;
+      }
+      .aviso { color: #f0c9c9; border-color: rgba(220, 80, 80, 0.35); }
+
+      .oficina {
+        margin: 8px 0 56px;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        background: var(--surface);
+      }
+      .oficina img { width: 100%; height: 100%; object-fit: cover; min-height: 240px; }
+      .oficina-texto { padding: 28px; display: flex; flex-direction: column; justify-content: center; }
+      .oficina-texto p { color: var(--muted); margin: 10px 0 18px; }
+      .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 22px 0 32px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      @media (max-width: 900px) {
+        .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .painel-filtros { grid-template-columns: 1fr 1fr; }
+        .oficina { grid-template-columns: 1fr; }
+        nav .btn-texto { display: none; }
+      }
+      @media (max-width: 640px) {
+        .topo { flex-wrap: wrap; padding: 12px 0; }
+        .busca-topo { order: 3; flex-basis: 100%; }
+        .barra-filtros { top: 126px; flex-wrap: wrap; }
+        .acoes-filtro { width: 100%; justify-content: space-between; }
+        .grade, .painel-filtros { grid-template-columns: 1fr; }
+        .hero { padding-top: 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner">Simulação da nova página inicial · a home atual continua no ar</div>
+
+    <header>
+      <div class="wrap topo">
+        <a class="marca" href="/novapagina.html" aria-label="BikeTime">
+          <img src="/logo.png" alt="BikeTime" />
+          <span>BikeTime</span>
+        </a>
+        <div class="busca-topo">
+          <label class="sr-only" for="busca" style="position:absolute;left:-9999px">Buscar bike</label>
+          <input id="busca" type="search" placeholder="Buscar marca ou modelo" autocomplete="off" />
+        </div>
+        <nav>
+          <a class="btn btn-amarelo" href="/loja">Showroom</a>
+          <a class="btn" href="/">Oficina</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero">
+        <span class="selo"><i></i> Marketplace BikeTime</span>
+        <h1>Bikes à venda, <em>prontas para pedalar.</em></h1>
+        <p>Novas, seminovas e usadas, revisadas pela oficina.</p>
+      </section>
+
+      <div class="barra-filtros">
+        <div class="chips" id="chips-categoria" aria-label="Categoria"></div>
+        <div class="acoes-filtro">
+          <button class="btn btn-filtros" type="button" id="abrir-filtros" aria-expanded="false" aria-controls="painel-filtros">
+            Filtros
+          </button>
+          <label class="sr-only" for="ordem" style="position:absolute;left:-9999px">Ordenar</label>
+          <select id="ordem">
+            <option value="recentes">Mais recentes</option>
+            <option value="menor">Menor preço</option>
+            <option value="maior">Maior preço</option>
+          </select>
+        </div>
+      </div>
+
+      <section class="painel-filtros" id="painel-filtros" aria-label="Filtros" hidden>
+        <div>
+          <label for="marca">Marca</label>
+          <select id="marca"><option value="">Todas</option></select>
+        </div>
+        <div>
+          <label for="tamanho">Tamanho</label>
+          <select id="tamanho"><option value="">Todos</option></select>
+        </div>
+        <div>
+          <label for="condicao">Condição</label>
+          <select id="condicao"><option value="">Todas</option></select>
+        </div>
+        <button class="btn limpar" type="button" id="limpar">Limpar</button>
+      </section>
+
+      <div class="ativos" id="filtros-ativos" aria-live="polite"></div>
+
+      <div class="barra">
+        <p class="contagem" id="contagem">Carregando bikes…</p>
+      </div>
+
+      <section class="grade" id="grade" aria-live="polite">
+        <div class="carregando">Carregando a vitrine…</div>
+      </section>
+
+      <div class="fim-lista">
+        <a class="ver-todas" id="ver-todas" href="/loja" hidden>Ver todas no showroom</a>
+      </div>
+
+      <section class="oficina" id="oficina">
+        <img src="/workshop.jpg" alt="Oficina BikeTime" />
+        <div class="oficina-texto">
+          <span class="selo"><i></i> Oficina</span>
+          <h2 style="margin-top:12px;font-size:28px">Revisão, bike fit e upgrades</h2>
+          <p>A loja de bikes fica na frente. A oficina continua no mesmo endereço, com atendimento pelo WhatsApp.</p>
+          <div class="acoes">
+            <a class="btn btn-amarelo" href="https://wa.me/5511961680346" target="_blank" rel="noreferrer">Falar no WhatsApp</a>
+            <a class="btn" href="/servicos">Ver serviços</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">BikeTime · simulação visual. Compra e detalhes continuam no showroom atual.</div>
+    </footer>
+
+    <script>
+      /** Chave pública da vitrine. É a mesma chave anônima que o site já usa no navegador. */
+      const SUPABASE_URL = "https://zzgfyksiktejlyenasvo.supabase.co";
+      const SUPABASE_ANON_KEY =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp6Z2Z5a3Npa3Rlamx5ZW5hc3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzNzI4NTUsImV4cCI6MjA5ODk0ODg1NX0.aCZA7O3Y_ZpkW4W3LeRuM8gVk1dXNHbNX3-SLL26w_Y";
+
+      /** Quantidade máxima de bikes na página inicial da simulação. */
+      const LIMITE_VITRINE = 6;
+
+      const estado = {
+        bikes: [],
+        busca: "",
+        categoria: "",
+        marca: "",
+        tamanho: "",
+        condicao: "",
+        ordem: "recentes",
+        filtrosAbertos: false,
+      };
+
+      /**
+       * Formata um valor em reais.
+       * @param {number|null|undefined} n
+       * @returns {string}
+       */
+      function fmtPreco(n) {
+        return (Number(n) || 0).toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL",
+        });
+      }
+
+      /**
+       * Resolve o preço da vitrine, no mesmo critério do showroom.
+       * Promocional só vale se for maior que zero e menor que o normal.
+       * O Pix incide sobre o preço do cartão.
+       * @param {object} bike
+       * @returns {{riscado:number|null, cartao:number, descontoPct:number|null, pix:number|null, parcelas:number, valorParcela:number|null}}
+       */
+      function precoVitrine(bike) {
+        const normal = Number(bike.valor_proposto) || 0;
+        const promo = Number(bike.valor_promocional) || 0;
+        const mercado = Number(bike.valor_mercado) || 0;
+        const promoValido = promo > 0 && normal > 0 && promo < normal;
+        const mercadoValido = !promoValido && mercado > normal && normal > 0;
+        const cartao = promoValido ? promo : normal;
+        const riscado = promoValido ? normal : mercadoValido ? mercado : null;
+        const descontoPct =
+          riscado && cartao > 0 && riscado > cartao
+            ? Math.round(((riscado - cartao) / riscado) * 100)
+            : null;
+        const pixPct = Math.min(100, Math.max(0, Number(bike.desconto_pix_pct) || 0));
+        const pix =
+          pixPct > 0 && cartao > 0 ? Math.round(cartao * (1 - pixPct / 100) * 100) / 100 : null;
+        const max = Number(bike.parcelas_max) || 0;
+        const parcelas = bike.divide_cartao && max >= 2 && max <= 12 ? max : 1;
+        const valorParcela = cartao > 0 ? Math.round((cartao / parcelas) * 100) / 100 : null;
+        return { riscado, cartao, descontoPct, pix, parcelas, valorParcela };
+      }
+
+      /**
+       * Etiqueta curta de seminova ou usada. Bike nova não ganha selo.
+       * @param {string|null|undefined} condicao
+       * @returns {string|null}
+       */
+      function etiquetaCondicao(condicao) {
+        const c = String(condicao || "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/\p{M}/gu, "")
+          .trim();
+        if (!c) return null;
+        if (c.includes("seminov")) return "Seminova";
+        if (c.includes("usad")) return "Usada";
+        return null;
+      }
+
+      /**
+       * Rótulo da condição para o filtro e para o card.
+       * @param {string|null|undefined} condicao
+       * @returns {string}
+       */
+      function rotuloCondicao(condicao) {
+        const selo = etiquetaCondicao(condicao);
+        if (selo) return selo;
+        const c = String(condicao || "").trim();
+        if (!c) return "";
+        return c.charAt(0).toUpperCase() + c.slice(1);
+      }
+
+      /**
+       * Texto sem acento, para busca e comparação.
+       * @param {string|null|undefined} valor
+       * @returns {string}
+       */
+      function normalizar(valor) {
+        return String(valor || "")
+          .normalize("NFD")
+          .replace(/\p{M}/gu, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      /**
+       * Lista valores únicos, em ordem alfabética, ignorando vazios.
+       * @param {Array<string|null|undefined>} valores
+       * @returns {string[]}
+       */
+      function opcoesUnicas(valores) {
+        return [...new Set(valores.map((v) => String(v || "").trim()).filter(Boolean))].sort((a, b) =>
+          a.localeCompare(b, "pt-BR", { numeric: true, sensitivity: "base" }),
+        );
+      }
+
+      /**
+       * Preenche um select mantendo a opção inicial.
+       * @param {HTMLSelectElement} select
+       * @param {string[]} opcoes
+       * @param {(valor: string) => string} rotulo
+       */
+      function preencherSelect(select, opcoes, rotulo) {
+        const atual = select.value;
+        const primeira = select.options[0];
+        select.innerHTML = "";
+        select.appendChild(primeira);
+        for (const opcao of opcoes) {
+          const el = document.createElement("option");
+          el.value = opcao;
+          el.textContent = rotulo ? rotulo(opcao) : opcao;
+          select.appendChild(el);
+        }
+        select.value = opcoes.includes(atual) ? atual : "";
+      }
+
+      /**
+       * Monta os chips de categoria a partir das bikes carregadas.
+       * @param {object[]} bikes
+       */
+      function montarChips(bikes) {
+        const alvo = document.getElementById("chips-categoria");
+        const categorias = opcoesUnicas(bikes.map((b) => b.categoria));
+        const itens = [{ id: "", label: "Todas" }, ...categorias.map((c) => ({ id: c, label: c }))];
+        alvo.innerHTML = "";
+        for (const item of itens) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip" + (estado.categoria === item.id ? " ativo" : "");
+          btn.textContent = item.label;
+          btn.addEventListener("click", () => {
+            estado.categoria = item.id;
+            renderizar();
+          });
+          alvo.appendChild(btn);
+        }
+      }
+
+      /**
+       * Conta os filtros extras em uso: marca, tamanho e condição.
+       * Categoria e busca ficam de fora, porque já aparecem na barra.
+       * @returns {number}
+       */
+      function quantidadeFiltrosExtras() {
+        return [estado.marca, estado.tamanho, estado.condicao].filter(Boolean).length;
+      }
+
+      /**
+       * Abre ou fecha o painel discreto de marca, tamanho e condição.
+       * @param {boolean} aberto
+       */
+      function definirPainelFiltros(aberto) {
+        estado.filtrosAbertos = aberto;
+        const painel = document.getElementById("painel-filtros");
+        const botao = document.getElementById("abrir-filtros");
+        painel.hidden = !aberto;
+        painel.classList.toggle("aberto", aberto);
+        botao.setAttribute("aria-expanded", aberto ? "true" : "false");
+        botao.classList.toggle("ativo", aberto || quantidadeFiltrosExtras() > 0);
+      }
+
+      /**
+       * Atualiza o botão Filtros com a quantidade de filtros extras ativos.
+       */
+      function atualizarBotaoFiltros() {
+        const botao = document.getElementById("abrir-filtros");
+        const qtd = quantidadeFiltrosExtras();
+        botao.innerHTML = qtd ? `Filtros <span class="qtd">${qtd}</span>` : "Filtros";
+        botao.classList.toggle("ativo", estado.filtrosAbertos || qtd > 0);
+      }
+
+      /**
+       * Mostra os filtros ativos como texto discreto. O clique remove aquele filtro.
+       */
+      function montarFiltrosAtivos() {
+        const alvo = document.getElementById("filtros-ativos");
+        const itens = [];
+        if (estado.busca) itens.push({ chave: "busca", texto: `Busca: ${estado.busca}` });
+        if (estado.categoria) itens.push({ chave: "categoria", texto: estado.categoria });
+        if (estado.marca) itens.push({ chave: "marca", texto: estado.marca });
+        if (estado.tamanho) itens.push({ chave: "tamanho", texto: `Tam ${estado.tamanho}` });
+        if (estado.condicao) itens.push({ chave: "condicao", texto: rotuloCondicao(estado.condicao) });
+        alvo.innerHTML = "";
+        for (const item of itens) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tag";
+          btn.textContent = `${item.texto} ×`;
+          btn.addEventListener("click", () => removerFiltro(item.chave));
+          alvo.appendChild(btn);
+        }
+        if (itens.length) {
+          const limpar = document.createElement("button");
+          limpar.type = "button";
+          limpar.className = "tag";
+          limpar.textContent = "Limpar tudo";
+          limpar.addEventListener("click", limparFiltros);
+          alvo.appendChild(limpar);
+        }
+      }
+
+      /**
+       * Remove um filtro ativo e redesenha a grade.
+       * @param {"busca"|"categoria"|"marca"|"tamanho"|"condicao"} chave
+       */
+      function removerFiltro(chave) {
+        estado[chave] = "";
+        if (chave === "busca") document.getElementById("busca").value = "";
+        if (chave === "marca") document.getElementById("marca").value = "";
+        if (chave === "tamanho") document.getElementById("tamanho").value = "";
+        if (chave === "condicao") document.getElementById("condicao").value = "";
+        renderizar();
+      }
+
+      /**
+       * Diz se a bike passa pelos filtros atuais.
+       * @param {object} bike
+       * @returns {boolean}
+       */
+      function passaFiltro(bike) {
+        const termo = normalizar(estado.busca);
+        if (termo) {
+          const texto = normalizar(`${bike.marca} ${bike.modelo}`);
+          if (!texto.includes(termo)) return false;
+        }
+        if (estado.categoria && bike.categoria !== estado.categoria) return false;
+        if (estado.marca && bike.marca !== estado.marca) return false;
+        if (estado.tamanho && bike.tamanho !== estado.tamanho) return false;
+        if (estado.condicao && bike.condicao !== estado.condicao) return false;
+        return true;
+      }
+
+      /**
+       * Ordena a lista filtrada.
+       * A vitrine pública não traz a data de cadastro, então "mais recentes" usa o ano do modelo.
+       * @param {object[]} bikes
+       * @returns {object[]}
+       */
+      function ordenarBikes(bikes) {
+        const lista = [...bikes];
+        if (estado.ordem === "menor") {
+          lista.sort((a, b) => precoVitrine(a).cartao - precoVitrine(b).cartao);
+        } else if (estado.ordem === "maior") {
+          lista.sort((a, b) => precoVitrine(b).cartao - precoVitrine(a).cartao);
+        } else {
+          lista.sort((a, b) => (Number(b.ano) || 0) - (Number(a.ano) || 0));
+        }
+        return lista;
+      }
+
+      /**
+       * HTML do preço no card: riscado, cartão e Pix em destaque.
+       * @param {object} bike
+       * @returns {string}
+       */
+      function htmlPreco(bike) {
+        const preco = precoVitrine(bike);
+        const destaque = preco.pix != null ? preco.pix : preco.cartao;
+        const linhaCartao =
+          preco.valorParcela == null
+            ? ""
+            : preco.parcelas > 1
+              ? `${fmtPreco(preco.cartao)} no cartão · ou ${preco.parcelas}x de ${fmtPreco(preco.valorParcela)}`
+              : `1x de ${fmtPreco(preco.valorParcela)} no cartão`;
+        return `
+          ${
+            preco.riscado != null
+              ? `<div><span class="riscado">${fmtPreco(preco.riscado)}</span>${
+                  preco.descontoPct != null ? `<span class="off">-${preco.descontoPct}% OFF</span>` : ""
+                }</div>`
+              : ""
+          }
+          ${linhaCartao ? `<p class="cartao">${linhaCartao}</p>` : ""}
+          <div class="destaque">${fmtPreco(destaque)}${
+            preco.pix != null ? `<small>no Pix</small>` : ""
+          }</div>
+        `;
+      }
+
+      /**
+       * Escapa texto antes de colocar no HTML do card.
+       * @param {string|null|undefined} valor
+       * @returns {string}
+       */
+      function escapar(valor) {
+        return String(valor || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /**
+       * Monta o card de uma bike. O clique abre a página real do showroom.
+       * @param {object} bike
+       * @returns {string}
+       */
+      function htmlCard(bike) {
+        const nome = `${bike.marca || ""} ${bike.modelo || ""}`.trim();
+        const selo = etiquetaCondicao(bike.condicao);
+        const meta = [bike.ano, bike.tamanho && `Tam ${bike.tamanho}`, rotuloCondicao(bike.condicao), bike.categoria]
+          .filter(Boolean)
+          .join(" · ");
+        const foto = bike.foto_completa
+          ? `<img src="${escapar(bike.foto_completa)}" alt="${escapar(nome)}" loading="lazy" />`
+          : `<div class="sem-foto">Sem foto</div>`;
+        return `
+          <a class="card" href="/loja/${encodeURIComponent(bike.id)}">
+            <div class="foto">
+              ${selo ? `<span class="etiqueta">${selo}</span>` : ""}
+              ${foto}
+            </div>
+            <div class="corpo">
+              <h2>${escapar(nome)}</h2>
+              <p class="meta">${escapar(meta)}</p>
+              <div class="preco">${htmlPreco(bike)}</div>
+            </div>
+          </a>
+        `;
+      }
+
+      /**
+       * Corta a lista nas primeiras bikes da página inicial.
+       * @param {object[]} bikes
+       * @returns {object[]}
+       */
+      function primeirasBikes(bikes) {
+        return bikes.slice(0, LIMITE_VITRINE);
+      }
+
+      /**
+       * Atualiza chips, filtros ativos, contagem e grade conforme o estado atual.
+       * A página inicial mostra só as seis primeiras bikes do resultado.
+       */
+      function renderizar() {
+        montarChips(estado.bikes);
+        atualizarBotaoFiltros();
+        montarFiltrosAtivos();
+        const filtradas = ordenarBikes(estado.bikes.filter(passaFiltro));
+        const visiveis = primeirasBikes(filtradas);
+        const total = estado.bikes.length;
+        const n = filtradas.length;
+        const mostradas = visiveis.length;
+        document.getElementById("contagem").innerHTML =
+          n > LIMITE_VITRINE
+            ? `<strong>${mostradas}</strong> de <strong>${n}</strong> bikes`
+            : `<strong>${n}</strong> de <strong>${total}</strong> bikes`;
+        document.getElementById("ver-todas").hidden = n <= LIMITE_VITRINE;
+        const grade = document.getElementById("grade");
+        if (!total) {
+          grade.innerHTML = `<div class="vazio">Nenhuma bike publicada na vitrine agora.</div>`;
+          return;
+        }
+        if (!n) {
+          grade.innerHTML = `<div class="vazio">Nenhuma bike com esses filtros.</div>`;
+          return;
+        }
+        grade.innerHTML = visiveis.map(htmlCard).join("");
+      }
+
+      /**
+       * Zera busca e filtros, e volta a ordenação para mais recentes.
+       */
+      function limparFiltros() {
+        estado.busca = "";
+        estado.categoria = "";
+        estado.marca = "";
+        estado.tamanho = "";
+        estado.condicao = "";
+        estado.ordem = "recentes";
+        document.getElementById("busca").value = "";
+        document.getElementById("marca").value = "";
+        document.getElementById("tamanho").value = "";
+        document.getElementById("condicao").value = "";
+        document.getElementById("ordem").value = "recentes";
+        renderizar();
+      }
+
+      /**
+       * Coloca a barra de filtros logo abaixo do cabeçalho, para ela acompanhar a rolagem.
+       */
+      function ajustarTopoFiltros() {
+        const header = document.querySelector("header");
+        const barra = document.querySelector(".barra-filtros");
+        barra.style.top = `${Math.round(header.getBoundingClientRect().height)}px`;
+      }
+
+      /**
+       * Liga os campos da página ao estado e redesenha a grade.
+       */
+      function ligarFiltros() {
+        document.getElementById("busca").addEventListener("input", (e) => {
+          estado.busca = e.target.value;
+          renderizar();
+        });
+        document.getElementById("marca").addEventListener("change", (e) => {
+          estado.marca = e.target.value;
+          renderizar();
+        });
+        document.getElementById("tamanho").addEventListener("change", (e) => {
+          estado.tamanho = e.target.value;
+          renderizar();
+        });
+        document.getElementById("condicao").addEventListener("change", (e) => {
+          estado.condicao = e.target.value;
+          renderizar();
+        });
+        document.getElementById("ordem").addEventListener("change", (e) => {
+          estado.ordem = e.target.value;
+          renderizar();
+        });
+        document.getElementById("limpar").addEventListener("click", limparFiltros);
+        document.getElementById("abrir-filtros").addEventListener("click", () => {
+          definirPainelFiltros(!estado.filtrosAbertos);
+        });
+      }
+
+      /**
+       * Lê as bikes publicadas em loja_bikes e inicia a página.
+       * Se a vitrine falhar, mostra um aviso no lugar da grade.
+       */
+      async function carregarVitrine() {
+        const grade = document.getElementById("grade");
+        try {
+          const resposta = await fetch(
+            `${SUPABASE_URL}/rest/v1/loja_bikes?select=*&order=marca.asc,modelo.asc`,
+            {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+              },
+            },
+          );
+          if (!resposta.ok) throw new Error(`Vitrine respondeu ${resposta.status}`);
+          const bikes = await resposta.json();
+          estado.bikes = Array.isArray(bikes) ? bikes : [];
+          preencherSelect(document.getElementById("marca"), opcoesUnicas(estado.bikes.map((b) => b.marca)));
+          preencherSelect(document.getElementById("tamanho"), opcoesUnicas(estado.bikes.map((b) => b.tamanho)));
+          preencherSelect(
+            document.getElementById("condicao"),
+            opcoesUnicas(estado.bikes.map((b) => b.condicao)),
+            rotuloCondicao,
+          );
+          renderizar();
+        } catch (erro) {
+          console.error(erro);
+          document.getElementById("contagem").textContent = "Vitrine indisponível";
+          grade.innerHTML =
+            `<div class="aviso">Não foi possível carregar a vitrine agora. Tente de novo em instantes.</div>`;
+        }
+      }
+
+      ligarFiltros();
+      ajustarTopoFiltros();
+      window.addEventListener("resize", ajustarTopoFiltros);
+      carregarVitrine();
+    </script>
+  </body>
+</html>
