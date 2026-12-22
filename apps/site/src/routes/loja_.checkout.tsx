@@ -4,7 +4,7 @@ import { Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtPreco } from "@/lib/loja";
-import { formatPhoneBr } from "@/lib/utils";
+import { cpfValido, formatCpf, formatPhoneBr } from "@/lib/utils";
 import { useCarrinho } from "@/lib/carrinho";
 import {
   aplicarCupom,
@@ -31,6 +31,7 @@ type FichaCliente = {
   bairro: string | null;
   cidade: string | null;
   estado: string | null;
+  cpf: string | null;
 };
 
 /**
@@ -60,6 +61,8 @@ function CheckoutPage() {
   const [cidade, setCidade] = useState("");
   const [estado, setEstado] = useState("");
   const [instagram, setInstagram] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [cpfTravado, setCpfTravado] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [codigo, setCodigo] = useState("");
   const [desconto, setDesconto] = useState(0);
@@ -77,7 +80,7 @@ function CheckoutPage() {
       setLogado(true);
       const { data: cliente } = await (supabase as any)
         .from("clientes")
-        .select("id, whatsapp, cep, endereco, numero, bairro, cidade, estado")
+        .select("id, whatsapp, cep, endereco, numero, bairro, cidade, estado, cpf")
         .eq("user_id", user.id)
         .maybeSingle();
       const ficha = cliente as FichaCliente | null;
@@ -90,6 +93,8 @@ function CheckoutPage() {
         setBairro(ficha.bairro ?? "");
         setCidade(ficha.cidade ?? "");
         setEstado(ficha.estado ?? "");
+        setCpf(formatCpf(ficha.cpf ?? ""));
+        setCpfTravado(cpfValido(ficha.cpf ?? ""));
         setFichaOk(enderecoCompleto(ficha));
       }
       setPronto(true);
@@ -165,6 +170,7 @@ function CheckoutPage() {
       cidade,
       estado,
       instagram,
+      cpf,
     };
   }
 
@@ -236,6 +242,7 @@ function CheckoutPage() {
             bairro: bairro.trim(),
             cidade: cidade.trim(),
             estado: estado.trim().toUpperCase(),
+            ...(cpfTravado ? {} : { cpf: cpf.replace(/\D/g, "") }),
           })
           .eq("id", clienteId);
         if (error) {
@@ -263,6 +270,7 @@ function CheckoutPage() {
 
   /** Mensagem se WhatsApp ou endereço obrigatório estiver vazio. */
   function validarFicha() {
+    if (!cpfValido(cpf)) return "Informe um CPF válido.";
     if (whatsapp.replace(/\D/g, "").length < 8) return "Informe o WhatsApp.";
     if (cep.replace(/\D/g, "").length !== 8) return "Informe o CEP.";
     if (!endereco.trim() || !numero.trim() || !bairro.trim() || !cidade.trim() || estado.trim().length !== 2) {
@@ -291,7 +299,7 @@ function CheckoutPage() {
     <div className="container-px mx-auto max-w-xl py-12">
       <h1 className="font-display text-3xl font-bold">Fechar pedido</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Retirada na loja. Sem pagamento online: a Bike Time confirma a disponibilidade.
+        Retirada na loja. O pagamento abre na página do ASAAS, no valor deste pedido.
       </p>
 
       <ul className="mt-8 space-y-2 text-sm">
@@ -387,12 +395,19 @@ function CheckoutPage() {
               )}
               {logado && !fichaOk && (
                 <p className="text-sm text-muted-foreground">
-                  Complete o contato e o endereço para fechar o pedido.
+                  Complete o CPF, o contato e o endereço para pagar o pedido.
                 </p>
               )}
               {etapaDados && (
                 <>
                   {!logado && <Campo label="Nome" value={nome} onChange={setNome} required />}
+                  <Campo
+                    label="CPF"
+                    value={cpf}
+                    onChange={(v) => setCpf(formatCpf(v))}
+                    required
+                    disabled={cpfTravado}
+                  />
                   {logado && (
                     <Campo
                       label="WhatsApp"
@@ -463,7 +478,7 @@ function CheckoutPage() {
                   disabled={busy}
                   className="inline-flex flex-1 items-center justify-center rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                 >
-                  {busy ? "Enviando…" : "Confirmar pedido"}
+                  {busy ? "Abrindo pagamento…" : total > 0 ? "Pagar pedido" : "Confirmar pedido"}
                 </button>
               </div>
             </form>
@@ -475,7 +490,7 @@ function CheckoutPage() {
 }
 
 /**
- * Diz se a ficha já tem WhatsApp e o endereço obrigatório.
+ * Diz se a ficha já tem CPF, WhatsApp e o endereço obrigatório.
  */
 function enderecoCompleto(c: Omit<FichaCliente, "id">) {
   const ok = (v?: string | null) => Boolean(v && v.trim());
@@ -486,7 +501,8 @@ function enderecoCompleto(c: Omit<FichaCliente, "id">) {
     ok(c.numero) &&
     ok(c.bairro) &&
     ok(c.cidade) &&
-    ok(c.estado)
+    ok(c.estado) &&
+    cpfValido(c.cpf ?? "")
   );
 }
 
@@ -533,12 +549,14 @@ function Campo({
   onChange,
   type = "text",
   required,
+  disabled,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
   required?: boolean;
+  disabled?: boolean;
 }) {
   const campoRef = useRef<HTMLInputElement>(null);
   const data = type === "date";
@@ -551,6 +569,7 @@ function Campo({
           ref={campoRef}
           type={type}
           required={required}
+          disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onClick={() => {

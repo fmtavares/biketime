@@ -54,6 +54,19 @@ function chipClass(ativo: boolean) {
 }
 
 /**
+ * Texto do pagamento vindo do ASAAS.
+ * Pago não muda o status que a loja escolhe nesta tela.
+ */
+function textoPagamentoPedido(status: string | null, url: string | null) {
+  if (status === "RECEIVED" || status === "CONFIRMED" || status === "RECEIVED_IN_CASH") return "Pago";
+  if (status === "REFUNDED") return "Estornado";
+  if (status === "OVERDUE") return "Vencido";
+  if (status === "valor_divergente") return "Valor divergente";
+  if (url) return "Aguardando pagamento";
+  return null;
+}
+
+/**
  * Lista os pedidos do showroom.
  * A lista abre nos pedidos em aberto. Mudar o status não baixa estoque nem altera a bike.
  */
@@ -134,6 +147,9 @@ function PedidosLojaPage() {
                   <p className="text-xs text-muted-foreground">
                     {new Date(p.created_at).toLocaleString("pt-BR")}
                     {p.codigo_cupom ? ` · Cupom ${p.codigo_cupom}` : ""}
+                    {textoPagamentoPedido(p.asaas_status, p.asaas_invoice_url)
+                      ? ` · ${textoPagamentoPedido(p.asaas_status, p.asaas_invoice_url)}`
+                      : ""}
                     {(p.parceiros as { nome?: string } | null)?.nome
                       ? ` · ${(p.parceiros as { nome: string }).nome}`
                       : ""}

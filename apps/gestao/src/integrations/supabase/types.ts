@@ -363,6 +363,7 @@ export type Database = {
           cep: string | null
           cidade: string | null
           cpf: string | null
+          asaas_customer_id: string | null
           created_at: string
           created_by: string | null
           data_nascimento: string | null
@@ -1392,6 +1393,10 @@ export type Database = {
           parceiro_id: string | null
           codigo_cupom: string | null
           created_at: string
+          asaas_payment_id: string | null
+          asaas_invoice_url: string | null
+          asaas_status: string | null
+          pago_em: string | null
         }
         Insert: {
           id?: string
@@ -1405,6 +1410,10 @@ export type Database = {
           parceiro_id?: string | null
           codigo_cupom?: string | null
           created_at?: string
+          asaas_payment_id?: string | null
+          asaas_invoice_url?: string | null
+          asaas_status?: string | null
+          pago_em?: string | null
         }
         Update: {
           id?: string
@@ -1418,6 +1427,10 @@ export type Database = {
           parceiro_id?: string | null
           codigo_cupom?: string | null
           created_at?: string
+          asaas_payment_id?: string | null
+          asaas_invoice_url?: string | null
+          asaas_status?: string | null
+          pago_em?: string | null
         }
         Relationships: [
           {

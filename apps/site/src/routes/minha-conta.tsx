@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { textoPagamentoAsaas } from "@/lib/asaas-status";
 import { cn, cpfValido, formatCpf, formatPhoneBr } from "@/lib/utils";
 
 const STATUS_PEDIDO: Record<string, string> = {
@@ -129,6 +130,8 @@ type PedidoCompra = {
   total: number;
   codigo_cupom: string | null;
   created_at: string;
+  asaas_invoice_url: string | null;
+  asaas_status: string | null;
   pedido_itens: ItemPedidoCompra[] | null;
 };
 
@@ -247,7 +250,7 @@ async function listarPedidosDoCliente(clienteId: string): Promise<PedidoCompra[]
   const { data, error } = await (supabase as any)
     .from("pedidos")
     .select(
-      "id, numero, status, subtotal, desconto, total, codigo_cupom, created_at, pedido_itens(id, nome, tamanho, quantidade, preco_unitario)",
+      "id, numero, status, subtotal, desconto, total, codigo_cupom, created_at, asaas_invoice_url, asaas_status, pedido_itens(id, nome, tamanho, quantidade, preco_unitario)",
     )
     .eq("cliente_id", clienteId)
     .order("created_at", { ascending: false });
@@ -1067,6 +1070,9 @@ function MinhaContaPage() {
                               <p className="mt-1 text-xs text-muted-foreground">
                                 {fmtData(pedido.created_at)}
                                 {pedido.codigo_cupom ? ` · Cupom ${pedido.codigo_cupom}` : ""}
+                                {textoPagamentoAsaas(pedido.asaas_status, Boolean(pedido.asaas_invoice_url))
+                                  ? ` · ${textoPagamentoAsaas(pedido.asaas_status, Boolean(pedido.asaas_invoice_url))}`
+                                  : ""}
                               </p>
                             </div>
                             <div className="text-right">

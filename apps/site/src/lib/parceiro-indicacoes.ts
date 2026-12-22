@@ -78,10 +78,12 @@ export function usosDoCupom(pedidos: IndicacaoParceiro[], cupomId: string) {
   return pedidos.filter((p) => p.cupom_id === cupomId && p.status !== "cancelado").length;
 }
 
-/** Texto curto do desconto, percentual ou reais. */
+/** Texto curto do desconto. Zero significa cupom só de registro. */
 export function textoDescontoCupom(tipo: string, valor: number) {
-  if (tipo === "percentual") return `${valor}%`;
-  return (Number(valor) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const n = Number(valor) || 0;
+  if (n === 0) return "Sem desconto";
+  if (tipo === "percentual") return `${n}%`;
+  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 /** Data do banco (YYYY-MM-DD) em pt-BR. Vazio significa sem prazo. */

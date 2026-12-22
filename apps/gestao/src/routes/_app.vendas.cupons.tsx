@@ -49,8 +49,21 @@ function nomeParceiroCupom(parceiros: unknown) {
   return (parceiros as { nome?: string } | null)?.nome ?? "Parceiro";
 }
 
-/** Texto curto do desconto, percentual ou reais. */
+/**
+ * Lê o valor informado no cadastro.
+ * Zero é aceito e não aplica desconto. Vazio ou negativo não vale.
+ */
+function valorCupomInformado(texto: string) {
+  const limpo = texto.trim().replace(",", ".");
+  if (!limpo) return null;
+  const n = Number(limpo);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return n;
+}
+
+/** Texto curto do desconto. Zero aparece como registro sem desconto. */
 function textoDesconto(tipo: string, valor: number) {
+  if (!valor) return "Sem desconto";
   return tipo === "percentual" ? `${valor}%` : `R$ ${valor}`;
 }
 
@@ -164,13 +177,14 @@ function CuponsPage() {
 
   /**
    * Cria o cupom já vinculado ao parceiro escolhido.
-   * Percentual não passa de 100. Limite vazio significa sem limite.
+   * Valor zero só registra a venda, sem desconto. Percentual não passa de 100.
+   * Limite vazio significa sem limite.
    */
   async function criarCupom() {
     const cod = codigo.trim();
-    const n = Number(valor.replace(",", "."));
-    if (!cod || !parceiroId || !Number.isFinite(n) || n <= 0) {
-      return toast.error("Informe código, parceiro e valor.");
+    const n = valorCupomInformado(valor);
+    if (!cod || !parceiroId || n == null) {
+      return toast.error("Informe código, parceiro e um valor a partir de zero.");
     }
     if (tipo === "percentual" && n > 100) return toast.error("Percentual máximo é 100.");
     setBusy(true);
@@ -210,14 +224,14 @@ function CuponsPage() {
 
   /**
    * Grava código, tipo e valor. Não envia parceiro_id, então o vínculo permanece.
-   * Pedidos já feitos guardam o código que valia na hora da compra.
+   * Zero continua válido. Pedidos já feitos guardam o código da hora da compra.
    */
   async function salvarEdicao() {
     if (!editando) return;
     const cod = editando.codigo.trim();
-    const n = Number(editando.valor.replace(",", "."));
-    if (!cod || !Number.isFinite(n) || n <= 0) {
-      return toast.error("Informe o código e um valor maior que zero.");
+    const n = valorCupomInformado(editando.valor);
+    if (!cod || n == null) {
+      return toast.error("Informe o código e um valor a partir de zero.");
     }
     if (editando.tipo === "percentual" && n > 100) return toast.error("Percentual máximo é 100.");
     setBusy(true);
@@ -564,7 +578,12 @@ function CuponsPage() {
                 </select>
               </Campo>
               <Campo label={tipo === "percentual" ? "Percentual" : "Valor"}>
-                <Input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" />
+                <Input
+                  value={valor}
+                  onChange={(e) => setValor(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0 = sem desconto"
+                />
               </Campo>
               <Campo label="Válido até">
                 <Input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} />
@@ -630,6 +649,7 @@ function CuponsPage() {
                     value={editando.valor}
                     onChange={(e) => setEditando({ ...editando, valor: e.target.value })}
                     inputMode="decimal"
+                    placeholder="0 = sem desconto"
                   />
                 </Campo>
               </div>

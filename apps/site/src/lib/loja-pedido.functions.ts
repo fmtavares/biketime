@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { criarCobrancaAsaas, garantirClienteAsaas } from "@/lib/asaas";
+import { cpfValido } from "@/lib/utils";
 import { precoVitrine } from "@/lib/loja";
 
 const itemSchema = z.object({
@@ -24,6 +26,7 @@ const fichaSchema = z.object({
   cidade: z.string().trim().min(1, "Informe a cidade"),
   estado: z.string().trim().length(2, "Informe o estado"),
   instagram: z.string().trim().max(40).optional().or(z.literal("")),
+  cpf: z.string().trim().refine((v) => cpfValido(v), "Informe um CPF válido"),
 });
 
 const cadastroSchema = fichaSchema.extend({
@@ -57,11 +60,12 @@ function gravarFicha(data: FichaCadastro) {
     cidade: data.cidade.trim(),
     estado: data.estado.trim().toUpperCase(),
     instagram: textoOuNulo(data.instagram),
+    cpf: data.cpf.replace(/\D/g, ""),
   };
 }
 
 /**
- * WhatsApp e endereço completos. Sem isso o pedido não fecha.
+ * WhatsApp, endereço e CPF válidos. Sem isso o pedido não fecha.
  */
 function fichaCompleta(c: {
   whatsapp?: string | null;
@@ -71,6 +75,7 @@ function fichaCompleta(c: {
   bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
+  cpf?: string | null;
 }) {
   const ok = (v?: string | null) => Boolean(v && String(v).trim());
   return (
@@ -80,7 +85,8 @@ function fichaCompleta(c: {
     ok(c.numero) &&
     ok(c.bairro) &&
     ok(c.cidade) &&
-    ok(c.estado)
+    ok(c.estado) &&
+    cpfValido(String(c.cpf ?? ""))
   );
 }
 
@@ -109,6 +115,7 @@ function hojeSp() {
 
 /**
  * Recalcula preços na vitrine e o desconto do cupom.
+ * Valor zero mantém o cupom no pedido e deixa o desconto em zero.
  * O navegador não define o total. Não altera estoque.
  */
 async function cotar(itens: ItemEntrada[], codigo?: string) {
@@ -330,8 +337,8 @@ export const aplicarCupom = createServerFn({ method: "POST" })
   });
 
 /**
- * Grava o pedido como aguardando a loja.
- * Copia o parceiro do cupom. Não mexe em estoque nem no status da bike.
+ * Grava o pedido e abre a cobrança no ASAAS pelo total calculado no servidor.
+ * Total zero não gera cobrança. Não mexe em estoque nem no status da bike.
  */
 export const confirmarPedido = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -350,14 +357,17 @@ export const confirmarPedido = createServerFn({ method: "POST" })
 
     const { data: cliente } = await db
       .from("clientes")
-      .select("id, whatsapp, cep, endereco, numero, bairro, cidade, estado")
+      .select("id, nome, email, cpf, whatsapp, cep, endereco, numero, apto, bairro, cidade, estado, asaas_customer_id")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!cliente) {
       return { ok: false as const, error: "Cadastre-se para fechar o pedido." };
     }
     if (!fichaCompleta(cliente)) {
-      return { ok: false as const, error: "Complete o WhatsApp e o endereço para fechar o pedido." };
+      return { ok: false as const, error: "Complete o CPF, o WhatsApp e o endereço para fechar o pedido." };
+    }
+    if (cotacao.total > 0 && !process.env.ASAAS_API_KEY?.trim()) {
+      return { ok: false as const, error: "Pagamento indisponível no momento. Fale com a loja." };
     }
 
     const { data: pedido, error } = await db
@@ -386,7 +396,39 @@ export const confirmarPedido = createServerFn({ method: "POST" })
       return { ok: false as const, error: itensErr.message };
     }
 
-    return { ok: true as const, pedido };
+    if (cotacao.total <= 0) {
+      return { ok: true as const, pedido: { ...pedido, asaas_invoice_url: null, asaas_status: null } };
+    }
+
+    try {
+      const customerId = await garantirClienteAsaas(cliente);
+      if (customerId !== cliente.asaas_customer_id) {
+        await db.from("clientes").update({ asaas_customer_id: customerId }).eq("id", cliente.id);
+      }
+      const cobranca = await criarCobrancaAsaas({
+        customerId,
+        pedidoId: pedido.id,
+        numero: pedido.numero,
+        total: cotacao.total,
+      });
+      const { error: cobrancaErr } = await db
+        .from("pedidos")
+        .update({
+          asaas_payment_id: cobranca.id,
+          asaas_invoice_url: cobranca.invoiceUrl,
+          asaas_status: cobranca.status,
+        })
+        .eq("id", pedido.id);
+      if (cobrancaErr) throw new Error(cobrancaErr.message);
+      return {
+        ok: true as const,
+        pedido: { ...pedido, asaas_invoice_url: cobranca.invoiceUrl, asaas_status: cobranca.status },
+      };
+    } catch (falha) {
+      await db.from("pedidos").delete().eq("id", pedido.id);
+      const mensagem = falha instanceof Error ? falha.message : "Não foi possível abrir o pagamento.";
+      return { ok: false as const, error: mensagem };
+    }
   });
 
 /**
@@ -406,7 +448,7 @@ export const lerPedido = createServerFn({ method: "POST" })
 
     const { data: pedido } = await db
       .from("pedidos")
-      .select("id, numero, status, subtotal, desconto, total, codigo_cupom, created_at")
+      .select("id, numero, status, subtotal, desconto, total, codigo_cupom, created_at, asaas_invoice_url, asaas_status, pago_em")
       .eq("id", data.id)
       .eq("cliente_id", cliente.id)
       .maybeSingle();

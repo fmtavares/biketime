@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { fmtPreco } from "@/lib/loja";
+import { pagamentoRecebido, textoPagamentoAsaas } from "@/lib/asaas-status";
 import { lerPedido } from "@/lib/loja-pedido.functions";
 
 export const Route = createFileRoute("/loja_/pedido/$id")({
@@ -14,6 +15,9 @@ type PedidoView = {
   desconto: number;
   total: number;
   codigo_cupom: string | null;
+  asaas_invoice_url: string | null;
+  asaas_status: string | null;
+  pago_em: string | null;
 };
 
 type ItemView = {
@@ -25,7 +29,8 @@ type ItemView = {
 };
 
 /**
- * Confirmação do pedido. O estoque não foi alterado; a loja ainda vai confirmar.
+ * Mostra o pedido e o link de pagamento.
+ * Enquanto não chega o aviso do ASAAS, a página consulta de novo.
  */
 function PedidoPage() {
   const { id } = Route.useParams();
@@ -34,14 +39,24 @@ function PedidoPage() {
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    lerPedido({ data: { id } }).then((res) => {
+    let ativo = true;
+    /** Busca o pedido do cliente logado. */
+    async function carregar() {
+      const res = await lerPedido({ data: { id } });
+      if (!ativo) return;
       if (!res.ok) {
         setErro(res.error);
         return;
       }
       setPedido(res.pedido);
       setItens(res.itens);
-    });
+    }
+    void carregar();
+    const timer = window.setInterval(() => void carregar(), 5000);
+    return () => {
+      ativo = false;
+      window.clearInterval(timer);
+    };
   }, [id]);
 
   if (erro) {
@@ -55,9 +70,7 @@ function PedidoPage() {
     <div className="container-px mx-auto max-w-xl py-12">
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">Pedido recebido</p>
       <h1 className="mt-2 font-display text-3xl font-bold">Número {pedido.numero}</h1>
-      <p className="mt-3 text-sm text-muted-foreground">
-        A Bike Time confirma a disponibilidade. Não há pagamento online nesta etapa e o estoque da vitrine continua como está.
-      </p>
+      <Pagamento pedido={pedido} />
       <ul className="mt-8 space-y-2 text-sm">
         {itens.map((i) => (
           <li key={i.id} className="flex justify-between gap-3">
@@ -89,5 +102,37 @@ function PedidoPage() {
         Ir para minha conta
       </Link>
     </div>
+  );
+}
+
+/**
+ * Link da cobrança ou o aviso de que o pagamento já entrou.
+ * Pedido sem valor não abre cobrança.
+ */
+function Pagamento({ pedido }: { pedido: PedidoView }) {
+  const pago = pagamentoRecebido(pedido.asaas_status) || Boolean(pedido.pago_em);
+  const texto = textoPagamentoAsaas(pedido.asaas_status, Boolean(pedido.asaas_invoice_url));
+  if (pago) {
+    return <p className="mt-3 text-sm text-muted-foreground">Pagamento recebido. A loja confirma a retirada.</p>;
+  }
+  if (pedido.asaas_invoice_url) {
+    return (
+      <div className="mt-4">
+        <a
+          href={pedido.asaas_invoice_url}
+          className="inline-flex rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
+        >
+          Pagar {fmtPreco(Number(pedido.total))}
+        </a>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {texto}. O pagamento abre na página do ASAAS. A vitrine não muda até a loja confirmar.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <p className="mt-3 text-sm text-muted-foreground">
+      A Bike Time confirma a disponibilidade. Este pedido não gerou cobrança.
+    </p>
   );
 }
