@@ -311,6 +311,72 @@ export const cadastrarClienteShowroom = createServerFn({ method: "POST" })
   });
 
 /**
+ * Grava a ficha de quem já está logado e ainda não tem cadastro de cliente.
+ * Se o e-mail já existe sem acesso ao site, só vincula. Não cria outra conta.
+ */
+export const completarFichaLogada = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    fichaSchema
+      .extend({ nome: z.string().trim().min(2, "Informe o nome").optional().or(z.literal("")) })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const db = supabaseAdmin as any;
+    const { data: usuario, error: usuarioErr } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const email = usuario?.user?.email?.trim().toLowerCase();
+    if (usuarioErr || !email) {
+      return { ok: false as const, error: "Não foi possível ler a conta logada." };
+    }
+
+    const nome =
+      data.nome?.trim() ||
+      String(usuario.user?.user_metadata?.full_name ?? "").trim() ||
+      email.split("@")[0];
+    const ficha = { ...gravarFicha(data), nome, email };
+
+    const { data: porUsuario } = await db
+      .from("clientes")
+      .select("id")
+      .eq("user_id", context.userId)
+      .limit(1)
+      .maybeSingle();
+    if (porUsuario?.id) {
+      const { error } = await db.from("clientes").update(gravarFicha(data)).eq("id", porUsuario.id);
+      if (error) return { ok: false as const, error: error.message };
+      return { ok: true as const, clienteId: porUsuario.id as string };
+    }
+
+    const { data: porEmail } = await db
+      .from("clientes")
+      .select("id, user_id")
+      .ilike("email", email)
+      .limit(1)
+      .maybeSingle();
+    if (porEmail?.user_id && porEmail.user_id !== context.userId) {
+      return { ok: false as const, error: "Este e-mail já está vinculado a outra conta." };
+    }
+    if (porEmail?.id) {
+      const { error } = await db
+        .from("clientes")
+        .update({ ...ficha, user_id: context.userId })
+        .eq("id", porEmail.id);
+      if (error) return { ok: false as const, error: error.message };
+      return { ok: true as const, clienteId: porEmail.id as string };
+    }
+
+    const { data: criado, error } = await db
+      .from("clientes")
+      .insert({ ...ficha, user_id: context.userId })
+      .select("id")
+      .single();
+    if (error || !criado) {
+      return { ok: false as const, error: error?.message || "Não foi possível criar o cadastro." };
+    }
+    return { ok: true as const, clienteId: criado.id as string };
+  });
+
+/**
  * Valida o cupom e devolve subtotal, desconto e total.
  * O parceiro fica no cadastro do cupom; a compra só manda o código.
  */

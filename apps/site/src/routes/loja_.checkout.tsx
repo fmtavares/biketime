@@ -9,6 +9,7 @@ import { useCarrinho } from "@/lib/carrinho";
 import {
   aplicarCupom,
   cadastrarClienteShowroom,
+  completarFichaLogada,
   confirmarPedido,
 } from "@/lib/loja-pedido.functions";
 
@@ -202,7 +203,7 @@ function CheckoutPage() {
   async function onConfirmar(e: FormEvent) {
     e.preventDefault();
     if (!itens.length) return;
-    if (!logado && nome.trim().length < 2) {
+    if ((!logado || !clienteId) && nome.trim().length < 2) {
       toast.error("Informe o nome.");
       return;
     }
@@ -250,8 +251,11 @@ function CheckoutPage() {
           return;
         }
       } else if (!fichaOk) {
-        toast.error("Cadastro não encontrado. Fale com a loja.");
-        return;
+        const criado = await completarFichaLogada({ data: { nome, ...dadosFicha() } });
+        if (!criado.ok) {
+          toast.error(criado.error);
+          return;
+        }
       }
 
       const res = await confirmarPedido({
@@ -400,7 +404,7 @@ function CheckoutPage() {
               )}
               {etapaDados && (
                 <>
-                  {!logado && <Campo label="Nome" value={nome} onChange={setNome} required />}
+                  {(!logado || !clienteId) && <Campo label="Nome" value={nome} onChange={setNome} required />}
                   <Campo
                     label="CPF"
                     value={cpf}
