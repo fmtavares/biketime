@@ -366,17 +366,32 @@
       }
       .aviso { color: #f0c9c9; border-color: rgba(220, 80, 80, 0.35); }
 
+      /* No desktop, a foto fica menor e o texto começa alinhado pelo topo. */
       .oficina {
         margin: 8px 0 56px;
         display: grid;
-        grid-template-columns: 1.1fr 0.9fr;
+        grid-template-columns: 280px 1fr;
+        align-items: start;
+        gap: 24px;
+        padding: 20px;
         overflow: hidden;
         border: 1px solid var(--border);
         border-radius: 22px;
         background: var(--surface);
       }
-      .oficina img { width: 100%; height: 100%; object-fit: cover; min-height: 240px; }
-      .oficina-texto { padding: 28px; display: flex; flex-direction: column; justify-content: center; }
+      .oficina img {
+        width: 280px;
+        height: 200px;
+        object-fit: cover;
+        border-radius: 16px;
+      }
+      .oficina-texto {
+        padding: 4px 8px 4px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+      }
       .oficina-texto p { color: var(--muted); margin: 10px 0 18px; }
       .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -391,6 +406,7 @@
         .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .painel-filtros { grid-template-columns: 1fr 1fr; }
         .oficina { grid-template-columns: 1fr; }
+        .oficina img { width: 100%; height: 180px; }
       }
       @media (max-width: 640px) {
         .topo { padding: 10px 0; }
@@ -476,8 +492,8 @@
         <img src="/workshop.jpg" alt="Oficina BikeTime" />
         <div class="oficina-texto">
           <span class="selo"><i></i> Oficina</span>
-          <h2 style="margin-top:12px;font-size:28px">Revisão, bike fit e upgrades</h2>
-          <p>A loja de bikes fica na frente. A oficina continua no mesmo endereço, com atendimento pelo WhatsApp.</p>
+          <h2 style="margin-top:12px;font-size:28px">Sua oficina especializada.</h2>
+          <p>A loja conta com serviços de manutenção, do básico ao avançado, e também com a compra de produtos de ciclismo.</p>
           <div class="acoes">
             <a class="btn btn-amarelo" href="https://wa.me/5511961680346" target="_blank" rel="noreferrer">Falar no WhatsApp</a>
             <a class="btn" href="/servicos">Ver serviços</a>
