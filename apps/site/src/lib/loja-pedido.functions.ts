@@ -403,7 +403,7 @@ export const aplicarCupom = createServerFn({ method: "POST" })
   });
 
 /**
- * Grava o pedido e abre a cobrança no ASAAS pelo total calculado no servidor.
+ * Grava o pedido e abre a cobrança no Pix pelo total calculado no servidor.
  * Total zero não gera cobrança. Não mexe em estoque nem no status da bike.
  */
 export const confirmarPedido = createServerFn({ method: "POST" })
@@ -483,6 +483,9 @@ export const confirmarPedido = createServerFn({ method: "POST" })
           asaas_payment_id: cobranca.id,
           asaas_invoice_url: cobranca.invoiceUrl,
           asaas_status: cobranca.status,
+          asaas_pix_payload: cobranca.pixPayload,
+          asaas_pix_imagem: cobranca.pixImagem,
+          asaas_pix_expira: cobranca.pixExpira,
         })
         .eq("id", pedido.id);
       if (cobrancaErr) throw new Error(cobrancaErr.message);
@@ -514,7 +517,7 @@ export const lerPedido = createServerFn({ method: "POST" })
 
     const { data: pedido } = await db
       .from("pedidos")
-      .select("id, numero, status, subtotal, desconto, total, codigo_cupom, created_at, asaas_invoice_url, asaas_status, pago_em")
+      .select("id, numero, status, subtotal, desconto, total, codigo_cupom, created_at, asaas_invoice_url, asaas_status, pago_em, asaas_pix_payload, asaas_pix_imagem, asaas_pix_expira")
       .eq("id", data.id)
       .eq("cliente_id", cliente.id)
       .maybeSingle();

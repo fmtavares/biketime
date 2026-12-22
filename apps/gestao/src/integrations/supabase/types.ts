@@ -1397,6 +1397,9 @@ export type Database = {
           asaas_invoice_url: string | null
           asaas_status: string | null
           pago_em: string | null
+          asaas_pix_payload: string | null
+          asaas_pix_imagem: string | null
+          asaas_pix_expira: string | null
         }
         Insert: {
           id?: string
@@ -1414,6 +1417,9 @@ export type Database = {
           asaas_invoice_url?: string | null
           asaas_status?: string | null
           pago_em?: string | null
+          asaas_pix_payload?: string | null
+          asaas_pix_imagem?: string | null
+          asaas_pix_expira?: string | null
         }
         Update: {
           id?: string
@@ -1431,6 +1437,9 @@ export type Database = {
           asaas_invoice_url?: string | null
           asaas_status?: string | null
           pago_em?: string | null
+          asaas_pix_payload?: string | null
+          asaas_pix_imagem?: string | null
+          asaas_pix_expira?: string | null
         }
         Relationships: [
           {

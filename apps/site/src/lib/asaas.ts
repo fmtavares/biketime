@@ -23,6 +23,9 @@ type CobrancaAsaas = {
   id: string;
   invoiceUrl: string | null;
   status: string | null;
+  pixPayload: string;
+  pixImagem: string;
+  pixExpira: string | null;
 };
 
 /** Chave de produção. Vazia significa que o checkout ainda não pode cobrar. */
@@ -94,8 +97,34 @@ export async function garantirClienteAsaas(cliente: ClienteAsaas) {
 }
 
 /**
- * Abre a cobrança no valor do pedido.
- * UNDEFINED deixa o cliente escolher Pix, boleto ou cartão na página do ASAAS.
+ * Lê o QR Code e o copia e cola de uma cobrança Pix.
+ * O ASAAS às vezes demora um instante para gerar a imagem.
+ */
+async function lerQrCodePix(paymentId: string) {
+  let ultimo = "O ASAAS não devolveu o QR Code do Pix.";
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    try {
+      const dados = await asaas(`/payments/${encodeURIComponent(paymentId)}/pixQrCode`);
+      const payload = dados.payload ? String(dados.payload) : "";
+      const imagem = dados.encodedImage ? String(dados.encodedImage) : "";
+      if (payload && imagem) {
+        return {
+          payload,
+          imagem,
+          expira: dados.expirationDate ? String(dados.expirationDate) : null,
+        };
+      }
+    } catch (falha) {
+      ultimo = falha instanceof Error ? falha.message : ultimo;
+    }
+    await new Promise((resolver) => setTimeout(resolver, 700));
+  }
+  throw new Error(ultimo);
+}
+
+/**
+ * Abre a cobrança no valor do pedido, somente no Pix.
+ * Devolve o QR Code e o copia e cola para mostrar na página da Bike Time.
  */
 export async function criarCobrancaAsaas(entrada: {
   customerId: string;
@@ -105,19 +134,22 @@ export async function criarCobrancaAsaas(entrada: {
 }) {
   const criada = await asaas("/payments", {
     customer: entrada.customerId,
-    billingType: "UNDEFINED",
+    billingType: "PIX",
     value: entrada.total,
     dueDate: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }),
     description: `Pedido Bike Time #${entrada.numero}`,
     externalReference: entrada.pedidoId,
   });
+  const id = String(criada.id ?? "");
+  if (!id) throw new Error("O ASAAS não devolveu a cobrança.");
+  const pix = await lerQrCodePix(id);
   const cobranca: CobrancaAsaas = {
-    id: String(criada.id ?? ""),
+    id,
     invoiceUrl: criada.invoiceUrl ? String(criada.invoiceUrl) : null,
     status: criada.status ? String(criada.status) : null,
+    pixPayload: pix.payload,
+    pixImagem: pix.imagem,
+    pixExpira: pix.expira,
   };
-  if (!cobranca.id || !cobranca.invoiceUrl) {
-    throw new Error("O ASAAS não devolveu o link de pagamento.");
-  }
   return cobranca;
 }

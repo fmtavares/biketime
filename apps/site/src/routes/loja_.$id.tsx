@@ -184,7 +184,7 @@ function LojaDetalhePage() {
             />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            O pagamento abre na página do ASAAS. A loja confirma a disponibilidade e a retirada.
+            O pagamento é somente no Pix. A loja confirma a disponibilidade e a retirada.
           </p>
         </div>
       </div>

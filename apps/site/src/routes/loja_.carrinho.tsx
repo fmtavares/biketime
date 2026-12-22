@@ -19,7 +19,7 @@ function CarrinhoPage() {
     <div className="container-px mx-auto max-w-3xl py-12 md:py-16">
       <h1 className="font-display text-3xl font-bold">Carrinho</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        A loja confirma a disponibilidade depois. O pagamento abre no fechamento do pedido.
+        A loja confirma a disponibilidade depois. O pagamento do pedido é somente no Pix.
       </p>
 
       {itens.length === 0 ? (

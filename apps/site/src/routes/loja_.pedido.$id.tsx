@@ -18,6 +18,9 @@ type PedidoView = {
   asaas_invoice_url: string | null;
   asaas_status: string | null;
   pago_em: string | null;
+  asaas_pix_payload: string | null;
+  asaas_pix_imagem: string | null;
+  asaas_pix_expira: string | null;
 };
 
 type ItemView = {
@@ -106,14 +109,17 @@ function PedidoPage() {
 }
 
 /**
- * Link da cobrança ou o aviso de que o pagamento já entrou.
- * Pedido sem valor não abre cobrança.
+ * QR Code e copia e cola do Pix dentro da página do pedido.
+ * Sem esses dados, mantém o link antigo da cobrança.
  */
 function Pagamento({ pedido }: { pedido: PedidoView }) {
   const pago = pagamentoRecebido(pedido.asaas_status) || Boolean(pedido.pago_em);
-  const texto = textoPagamentoAsaas(pedido.asaas_status, Boolean(pedido.asaas_invoice_url));
+  const texto = textoPagamentoAsaas(pedido.asaas_status, Boolean(pedido.asaas_pix_payload || pedido.asaas_invoice_url));
   if (pago) {
     return <p className="mt-3 text-sm text-muted-foreground">Pagamento recebido. A loja confirma a retirada.</p>;
+  }
+  if (pedido.asaas_pix_payload && pedido.asaas_pix_imagem) {
+    return <PixNaPagina pedido={pedido} texto={texto} />;
   }
   if (pedido.asaas_invoice_url) {
     return (
@@ -122,10 +128,10 @@ function Pagamento({ pedido }: { pedido: PedidoView }) {
           href={pedido.asaas_invoice_url}
           className="inline-flex rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
         >
-          Pagar {fmtPreco(Number(pedido.total))}
+          Pagar no Pix {fmtPreco(Number(pedido.total))}
         </a>
         <p className="mt-3 text-sm text-muted-foreground">
-          {texto}. O pagamento abre na página do ASAAS. A vitrine não muda até a loja confirmar.
+          {texto}. O pagamento é somente no Pix. A vitrine não muda até a loja confirmar.
         </p>
       </div>
     );
@@ -134,5 +140,48 @@ function Pagamento({ pedido }: { pedido: PedidoView }) {
     <p className="mt-3 text-sm text-muted-foreground">
       A Bike Time confirma a disponibilidade. Este pedido não gerou cobrança.
     </p>
+  );
+}
+
+/**
+ * Mostra o QR Code e o código para copiar, no visual da Bike Time.
+ */
+function PixNaPagina({ pedido, texto }: { pedido: PedidoView; texto: string | null }) {
+  const [copiado, setCopiado] = useState(false);
+  const imagem = pedido.asaas_pix_imagem ?? "";
+  const src = imagem.startsWith("data:") ? imagem : `data:image/png;base64,${imagem}`;
+
+  /** Copia o código Pix para a área de transferência. */
+  async function copiar() {
+    await navigator.clipboard.writeText(pedido.asaas_pix_payload ?? "");
+    setCopiado(true);
+  }
+
+  return (
+    <section className="mt-6 rounded-xl border border-border bg-surface/40 p-4">
+      <p className="text-sm font-semibold">Pague {fmtPreco(Number(pedido.total))} no Pix</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {texto ?? "Aguardando pagamento"}. Aponte a câmera ou copie o código.
+      </p>
+      <img src={src} alt="QR Code do Pix" className="mx-auto mt-4 h-56 w-56 rounded-lg bg-white p-3" />
+      <label className="mt-4 block text-xs uppercase tracking-wider text-muted-foreground">
+        Copia e cola
+        <textarea
+          readOnly
+          value={pedido.asaas_pix_payload ?? ""}
+          className="mt-1 h-24 w-full resize-none rounded-md border bg-background p-2 font-mono text-xs normal-case tracking-normal text-foreground"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => void copiar()}
+        className="mt-3 inline-flex rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
+      >
+        {copiado ? "Código copiado" : "Copiar código Pix"}
+      </button>
+      {pedido.asaas_pix_expira && (
+        <p className="mt-2 text-xs text-muted-foreground">Válido até {pedido.asaas_pix_expira}</p>
+      )}
+    </section>
   );
 }

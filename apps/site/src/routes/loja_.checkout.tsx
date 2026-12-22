@@ -303,7 +303,7 @@ function CheckoutPage() {
     <div className="container-px mx-auto max-w-xl py-12">
       <h1 className="font-display text-3xl font-bold">Fechar pedido</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Retirada na loja. O pagamento abre na página do ASAAS, no valor deste pedido.
+        Retirada na loja. O pagamento é somente no Pix, no valor deste pedido.
       </p>
 
       <ul className="mt-8 space-y-2 text-sm">
@@ -482,7 +482,7 @@ function CheckoutPage() {
                   disabled={busy}
                   className="inline-flex flex-1 items-center justify-center rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                 >
-                  {busy ? "Abrindo pagamento…" : total > 0 ? "Pagar pedido" : "Confirmar pedido"}
+                  {busy ? "Abrindo Pix…" : total > 0 ? "Pagar no Pix" : "Confirmar pedido"}
                 </button>
               </div>
             </form>
