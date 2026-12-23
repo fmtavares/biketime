@@ -7,21 +7,98 @@ import { chatWithSprint } from "@/lib/sprint.functions";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
+type ChatSalvo = {
+  open: boolean;
+  messages: Msg[];
+  threadId: string | null;
+  /** Página em que a conversa estava aberta, para não cobrir as fotos da bike. */
+  pagina: string;
+};
+
 const WELCOME: Msg = {
   role: "assistant",
   content:
     "Oi! Sou o **SPRINT** 🤖 — o assistente da Bike Time. Posso te ajudar com dúvidas sobre a loja, nossos serviços, ou só bater um papo sobre ciclismo. O que rola hoje?",
 };
 
+const CHAVE_CHAT = "biketime-sprint-chat";
+
+/**
+ * Lê o histórico do chat salvo na sessão do navegador.
+ */
+function lerChatSalvo(): ChatSalvo | null {
+  try {
+    const cru = sessionStorage.getItem(CHAVE_CHAT);
+    if (!cru) return null;
+    const dados = JSON.parse(cru) as Partial<ChatSalvo>;
+    if (!Array.isArray(dados.messages) || dados.messages.length === 0) return null;
+    const messages = dados.messages.filter(
+      (msg): msg is Msg =>
+        !!msg &&
+        (msg.role === "user" || msg.role === "assistant") &&
+        typeof msg.content === "string",
+    );
+    if (!messages.length) return null;
+    return {
+      open: Boolean(dados.open),
+      messages,
+      threadId: typeof dados.threadId === "string" ? dados.threadId : null,
+      pagina: typeof dados.pagina === "string" ? dados.pagina : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Grava mensagens, sessão e se o chat está aberto, para não perder a conversa.
+ */
+function salvarChat(dados: ChatSalvo) {
+  try {
+    sessionStorage.setItem(CHAVE_CHAT, JSON.stringify(dados));
+  } catch {
+    // Sessão indisponível: o chat segue só em memória.
+  }
+}
+
+/**
+ * Chat flutuante do SPRINT. Mantém o histórico na sessão do navegador
+ * para a pessoa ver as fotos da bike e voltar às outras opções.
+ */
 export function SprintChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hidratado, setHidratado] = useState(false);
   /** ID da sessão do agente OpenAI (`sess_...`), mantido no campo histórico `threadId`. */
   const [threadId, setThreadId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const chat = useServerFn(chatWithSprint);
+
+  // Recupera a conversa se a pessoa saiu para ver a bike e voltou.
+  useEffect(() => {
+    const salvo = lerChatSalvo();
+    if (salvo) {
+      const mesmaPagina = !salvo.pagina || salvo.pagina === window.location.pathname;
+      setOpen(salvo.open && mesmaPagina);
+      setMessages(salvo.messages);
+      setThreadId(salvo.threadId);
+    }
+    setHidratado(true);
+  }, []);
+
+  // Mantém o histórico atualizado enquanto a conversa acontece.
+  useEffect(() => {
+    if (!hidratado) return;
+    const salvo = lerChatSalvo();
+    salvarChat({
+      open,
+      messages,
+      threadId,
+      pagina: open ? window.location.pathname : (salvo?.pagina || window.location.pathname),
+    });
+  }, [hidratado, open, messages, threadId]);
 
   // Expose global opener for CTA buttons
   useEffect(() => {
@@ -143,8 +220,48 @@ export function SprintChat() {
                   }`}
                 >
                   {m.role === "assistant" ? (
-                    <div className="prose prose-sm prose-invert max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
-                      <ReactMarkdown>{m.content}</ReactMarkdown>
+                    <div className="sprint-md max-w-none text-sm leading-relaxed [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_p:has(>strong:first-child)]:mt-3 [&_p:has(>strong:first-child)]:border-t [&_p:has(>strong:first-child)]:border-border/70 [&_p:has(>strong:first-child)]:pt-3 [&_p:first-child]:mt-0 [&_p:first-child]:border-t-0 [&_p:first-child]:pt-0">
+                      <ReactMarkdown
+                        components={{
+                          /** Parágrafo do chat, com espaço entre blocos de texto. */
+                          p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                          /** Lista numerada, usada quando o SPRINT enumera bikes. */
+                          ol: ({ children }) => (
+                            <ol className="my-2 list-decimal space-y-3 pl-4">{children}</ol>
+                          ),
+                          /** Lista com marcadores. */
+                          ul: ({ children }) => (
+                            <ul className="my-2 list-disc space-y-2 pl-4">{children}</ul>
+                          ),
+                          /** Item de lista com leitura mais folgada. */
+                          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                          /** Destaque em negrito, inclusive o título da bike. */
+                          strong: ({ children }) => (
+                            <strong className="font-semibold text-foreground">{children}</strong>
+                          ),
+                          /** Link da bike ou da loja: abre em nova aba e preserva o chat. */
+                          a: ({ href, children }) => (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline underline-offset-2"
+                              onClick={() =>
+                                salvarChat({
+                                  open: true,
+                                  messages,
+                                  threadId,
+                                  pagina: window.location.pathname,
+                                })
+                              }
+                            >
+                              {children}
+                            </a>
+                          ),
+                        }}
+                      >
+                        {m.content}
+                      </ReactMarkdown>
                     </div>
                   ) : (
                     m.content

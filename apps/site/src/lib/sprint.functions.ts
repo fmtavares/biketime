@@ -42,6 +42,8 @@ Você está no chat do site. Use as tools abaixo antes de responder dados comerc
 - Informe somente as bikes devolvidas por consultar_bikes. Não invente estoque, tamanho ou preço de bike.
 - Se o cliente pedir uma bike específica, detalhe essa bike: marca, modelo, ano, tamanho, cor, categoria, condição, preço e link.
 - Se a pergunta for uma listagem e houver mais de 5 bikes, mostre só 5 de forma resumida (marca, modelo, tamanho e preço).
+- Em listagem com mais de uma bike, separe cada bike em um bloco, com uma linha em branco entre um bloco e outro.
+- O título de cada bike deve ficar em negrito, por exemplo: **3. Felt VR Advanced 105**.
 - Depois diga quantas bikes existem no total, que há mais opções e que você pode detalhar alguma se o cliente quiser.
 - Se a tool não encontrar a bike pedida, diga isso e ofereça o resumo do estoque, com o link da loja.
 - Agendamento, orçamento fechado e compra devem ser encaminhados ao WhatsApp 11 96168-0346.
@@ -512,8 +514,8 @@ async function consultarBikes(filtros: ConsultaBikesArgs): Promise<{
     },
     orientacao_resposta:
       lista.length > LIMITE_BIKES_RESPOSTA
-        ? `Há ${lista.length} bikes${temFiltro ? " nesse filtro" : " em estoque"}. Na resposta ao cliente, liste só ${LIMITE_BIKES_RESPOSTA} de forma resumida, diga que há mais e ofereça detalhar alguma.`
-        : "Poucas bikes neste resultado: pode detalhar todas as encontradas.",
+        ? `Há ${lista.length} bikes${temFiltro ? " nesse filtro" : " em estoque"}. Na resposta ao cliente, liste só ${LIMITE_BIKES_RESPOSTA} de forma resumida, diga que há mais e ofereça detalhar alguma. Separe cada bike em um bloco, com linha em branco entre elas, e coloque o título da bike em negrito.`
+        : "Poucas bikes neste resultado: pode detalhar todas as encontradas. Se listar mais de uma, separe os blocos com linha em branco e coloque o título em negrito.",
     aviso:
       temFiltro && lista.length === 0
         ? "Nenhuma bike em estoque com esses filtros. Segue o estoque completo para o cliente escolher; se não couber, oriente a loja ou o WhatsApp."
@@ -703,6 +705,116 @@ async function resolverTools(apiKey: string, sessionId: string, sessao: AgentSes
 }
 
 /**
+ * Diz se a linha parece detalhe de uma bike na listagem do chat.
+ */
+function ehDetalheBike(linha: string) {
+  const texto = linha.trim().replace(/^[-*•]\s+/, "");
+  if (!texto) return false;
+  return (
+    /^(ano|tamanho|tam\.?|cor|categoria|condi[cç][aã]o|cart[aã]o|pix|ver bicicleta)\b/i.test(texto) ||
+    /\|/.test(texto) ||
+    /r\$\s*\d/i.test(texto) ||
+    /^\[?ver /i.test(texto) ||
+    /^https?:/i.test(texto)
+  );
+}
+
+/**
+ * Coloca o título da bike em negrito, sem duplicar a marcação.
+ */
+function negritoTituloBike(linha: string) {
+  const titulo = linha.trim().replace(/\*\*/g, "");
+  return `**${titulo}**`;
+}
+
+/**
+ * Reconhece o título numerado da bike, com ou sem negrito.
+ */
+function ehTituloBike(linha: string) {
+  return /^\s*(?:\*\*)?\d+\.\s+\S+/.test(linha);
+}
+
+/**
+ * Tira marcador de lista do detalhe, para o bloco da bike não virar bolinha.
+ */
+function limparDetalheBike(linha: string) {
+  return linha.trim().replace(/^[-*•]\s+/, "");
+}
+
+/**
+ * Formata um bloco de bike: título em negrito e detalhes em linhas separadas.
+ */
+function formatarBlocoBike(linhas: string[]) {
+  const [titulo, ...resto] = linhas;
+  const detalhes = resto.map(limparDetalheBike).filter(Boolean);
+  if (!detalhes.length) return negritoTituloBike(titulo);
+  return `${negritoTituloBike(titulo)}\n\n${detalhes.join("  \n")}`;
+}
+
+/**
+ * Quando o SPRINT lista mais de uma bike, separa os blocos e destaca o título.
+ * Isso evita a listagem colada, difícil de ler no chat.
+ */
+function formatarListaBikesChat(texto: string) {
+  const linhas = texto.split(/\r?\n/);
+  const titulos = linhas.filter((linha) => ehTituloBike(linha));
+  const pareceListaBike =
+    titulos.length >= 2 && /cart[aã]o|pix|ver bicicleta|r\$\s*\d/i.test(texto);
+  if (!pareceListaBike) return texto;
+
+  const intro: string[] = [];
+  const blocos: string[][] = [];
+  const rodape: string[] = [];
+  let atual: string[] = [];
+  let viuItem = false;
+  let fechouLista = false;
+
+  for (const linha of linhas) {
+    if (ehTituloBike(linha)) {
+      if (atual.length) blocos.push(atual);
+      atual = [linha];
+      viuItem = true;
+      fechouLista = false;
+      continue;
+    }
+
+    if (!viuItem) {
+      intro.push(linha);
+      continue;
+    }
+
+    if (fechouLista) {
+      rodape.push(linha);
+      continue;
+    }
+
+    if (!linha.trim()) {
+      if (atual.length > 1) fechouLista = true;
+      continue;
+    }
+
+    if (ehDetalheBike(linha) || atual.length === 1) {
+      atual.push(linha);
+      continue;
+    }
+
+    fechouLista = true;
+    rodape.push(linha);
+  }
+
+  if (atual.length) blocos.push(atual);
+  if (blocos.length < 2) return texto;
+
+  return [
+    intro.join("\n").trim(),
+    blocos.map(formatarBlocoBike).join("\n\n"),
+    rodape.join("\n").trim(),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/**
  * Extrai o texto da última resposta final do agente.
  */
 async function extrairResposta(apiKey: string, sessionId: string): Promise<string> {
@@ -815,7 +927,10 @@ export const chatWithSprint = createServerFn({ method: "POST" })
         };
       }
 
-      return { threadId: sessionId, reply: await extrairResposta(apiKey, sessionId) };
+      return {
+        threadId: sessionId,
+        reply: formatarListaBikesChat(await extrairResposta(apiKey, sessionId)),
+      };
     } catch (e) {
       console.error("SPRINT error:", e);
       return {
