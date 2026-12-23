@@ -161,6 +161,7 @@ function NovaBike() {
           </Field>
           <Field label="Tamanho">
             <TamanhoSelect
+              categoria={form.categoria}
               value={form.tamanho ?? ""}
               onChange={(v) => set("tamanho", v || null)}
             />

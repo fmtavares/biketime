@@ -304,7 +304,11 @@ export function ParceiroBikeForm({
             </select>
           </Campo>
           <Campo label="Tamanho">
-            <TamanhoParceiro value={form.tamanho} onChange={(v) => set("tamanho", v)} />
+            <TamanhoParceiro
+              categoria={form.categoria}
+              value={form.tamanho}
+              onChange={(v) => set("tamanho", v)}
+            />
           </Campo>
           <Campo label="Material do quadro">
             <Input value={form.material_quadro} onChange={(e) => set("material_quadro", e.target.value)} />
@@ -449,48 +453,145 @@ function Campo({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+/** Tamanhos de quadro 46 a 63 para Road, Speed, Gravel e Triathlon. */
+const TAMANHOS_ROAD_CM = Array.from({ length: 18 }, (_, i) => {
+  const valor = String(46 + i);
+  return { valor, ordem: (i + 1) * 10 };
+});
+
+/** Tamanhos de MTB em polegadas. */
+const TAMANHOS_MTB_POLEGADA = ["15", "17", "19", "21", "23"].map((valor, i) => ({
+  valor,
+  ordem: (i + 1) * 10,
+}));
+
 /**
- * Tamanho da bike: grade em cm, letra ou texto livre.
+ * Indica se a categoria usa a grade de quadro 46–63.
  */
-function TamanhoParceiro({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [modo, setModo] = useState<"bike_cm" | "bike_letra" | "livre">("bike_cm");
+function usaGradeRoadCm(categoria?: string | null) {
+  const n = String(categoria || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim();
+  if (!n) return false;
+  return (
+    n.includes("road") ||
+    n.includes("speed") ||
+    n.includes("gravel") ||
+    n.includes("triatlo") ||
+    n.includes("triathlon")
+  );
+}
+
+/**
+ * Indica se a categoria usa a grade em polegadas.
+ */
+function usaGradeMtbPolegada(categoria?: string | null) {
+  const n = String(categoria || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim();
+  return n === "mtb" || n.includes("mtb");
+}
+
+/**
+ * Indica se o valor salvo é um tamanho de MTB em polegadas.
+ */
+function ehTamanhoPolegada(valor: string) {
+  return TAMANHOS_MTB_POLEGADA.some((item) => item.valor === valor);
+}
+
+/**
+ * Escolhe a grade padrão conforme a categoria.
+ */
+function gradePadrao(categoria?: string | null): "bike_cm" | "bike_road_cm" | "bike_polegada" {
+  if (usaGradeMtbPolegada(categoria)) return "bike_polegada";
+  if (usaGradeRoadCm(categoria)) return "bike_road_cm";
+  return "bike_cm";
+}
+
+/**
+ * Tamanho da bike: grade em cm, polegadas, letra ou texto livre.
+ * Road, Speed, Gravel e Triathlon usam quadro de 46 a 63.
+ * MTB usa polegadas 15, 17, 19, 21 e 23.
+ */
+function TamanhoParceiro({
+  value,
+  onChange,
+  categoria,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  categoria?: string | null;
+}) {
+  const gradeCm = usaGradeRoadCm(categoria) ? "bike_road_cm" : "bike_cm";
+  const [modo, setModo] = useState<"bike_cm" | "bike_road_cm" | "bike_polegada" | "bike_letra" | "livre">(
+    gradePadrao(categoria),
+  );
 
   const { data: itens = [] } = useQuery({
-    queryKey: ["parceiro-tamanhos", modo],
+    queryKey: [
+      "parceiro-tamanhos",
+      modo === "bike_cm" || modo === "bike_road_cm" ? gradeCm : modo,
+    ],
     enabled: modo !== "livre",
     queryFn: async () => {
+      const slug = modo === "bike_cm" || modo === "bike_road_cm" ? gradeCm : modo;
       const { data, error } = await supabase
         .from("tamanho_grades")
         .select("id, tamanho_grade_itens(valor, ordem)")
-        .eq("slug", modo)
+        .eq("slug", slug)
         .eq("ativo", true)
         .maybeSingle();
       if (error) throw error;
-      return [...(data?.tamanho_grade_itens ?? [])].sort((a, b) => a.ordem - b.ordem);
+      const lista = [...(data?.tamanho_grade_itens ?? [])].sort((a, b) => a.ordem - b.ordem);
+      if (lista.length > 0) return lista;
+      if (slug === "bike_road_cm") return TAMANHOS_ROAD_CM;
+      if (slug === "bike_polegada") return TAMANHOS_MTB_POLEGADA;
+      return lista;
     },
   });
+
+  useEffect(() => {
+    setModo((atual) => {
+      if (atual === "livre" || atual === "bike_letra") return atual;
+      if (atual === "bike_polegada" && !usaGradeMtbPolegada(categoria) && value && !ehTamanhoPolegada(value)) {
+        return gradeCm;
+      }
+      if ((atual === "bike_cm" || atual === "bike_road_cm") && usaGradeMtbPolegada(categoria) && !value) {
+        return "bike_polegada";
+      }
+      if (atual === "bike_polegada") return atual;
+      return gradeCm;
+    });
+  }, [gradeCm, categoria, value]);
 
   useEffect(() => {
     const v = value.trim().toUpperCase();
     if (!v) return;
     if (["P", "M", "G"].includes(v)) setModo("bike_letra");
-    else if (/^\d{2}$/.test(v)) setModo("bike_cm");
+    else if (ehTamanhoPolegada(v)) setModo("bike_polegada");
+    else if (/^\d{2}$/.test(v)) setModo(gradeCm);
     else setModo("livre");
-  }, [value]);
+  }, [value, gradeCm]);
 
   return (
     <div className="flex flex-wrap gap-2">
       <select
-        value={modo}
+        value={modo === "bike_road_cm" || modo === "bike_cm" ? "bike_cm" : modo}
         onChange={(e) => {
-          const next = e.target.value as typeof modo;
-          setModo(next);
-          if (next !== "livre") onChange("");
+          const next = e.target.value as "bike_cm" | "bike_polegada" | "bike_letra" | "livre";
+          const modoEfetivo = next === "bike_cm" ? gradeCm : next;
+          setModo(modoEfetivo);
+          if (modoEfetivo !== "livre") onChange("");
         }}
         className="h-9 rounded-md border bg-background px-2 text-sm"
         aria-label="Tipo de tamanho"
       >
         <option value="bike_cm">Quadro (cm)</option>
+        <option value="bike_polegada">Polegadas</option>
         <option value="bike_letra">Letra (P/M/G)</option>
         <option value="livre">Livre</option>
       </select>

@@ -408,6 +408,7 @@ function BikeEstoqueDetail() {
                 <Label className="text-xs uppercase">tamanho</Label>
                 <TamanhoSelect
                   disabled={!isAdmin}
+                  categoria={edit.categoria}
                   value={edit.tamanho ?? ""}
                   onChange={(v) => setEdf("tamanho", v || null)}
                 />

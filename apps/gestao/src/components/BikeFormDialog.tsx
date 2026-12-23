@@ -143,6 +143,7 @@ export function BikeFormDialog({
             <Field label="Cor"><Input value={form.cor} onChange={(e) => set("cor", e.target.value)} /></Field>
             <Field label="Tamanho">
               <TamanhoSelect
+                categoria={form.tipo}
                 value={form.tamanho ?? ""}
                 onChange={(v) => set("tamanho", v)}
               />
