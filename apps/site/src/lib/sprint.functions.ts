@@ -44,6 +44,8 @@ Você está no chat do site. Use as tools abaixo antes de responder dados comerc
 - Se a pergunta for uma listagem e houver mais de 5 bikes, mostre só 5 de forma resumida (marca, modelo, tamanho e preço).
 - Em listagem com mais de uma bike, separe cada bike em um bloco, com uma linha em branco entre um bloco e outro.
 - O título de cada bike deve ficar em negrito, por exemplo: **3. Felt VR Advanced 105**.
+- Em cada bloco, logo abaixo do preço, coloque o link das fotos daquela bike, no formato [Ver fotos](url), usando o link devolvido por consultar_bikes. Não junte os links depois da lista.
+- Não monte tabela de recomendação por perfil e não escolha uma bike vencedora enquanto o cliente não disser o orçamento e a prioridade, como performance, custo ou conforto.
 - Depois diga quantas bikes existem no total, que há mais opções e que você pode detalhar alguma se o cliente quiser.
 - Se a tool não encontrar a bike pedida, diga isso e ofereça o resumo do estoque, com o link da loja.
 - Agendamento, orçamento fechado e compra devem ser encaminhados ao WhatsApp 11 96168-0346.
@@ -514,8 +516,8 @@ async function consultarBikes(filtros: ConsultaBikesArgs): Promise<{
     },
     orientacao_resposta:
       lista.length > LIMITE_BIKES_RESPOSTA
-        ? `Há ${lista.length} bikes${temFiltro ? " nesse filtro" : " em estoque"}. Na resposta ao cliente, liste só ${LIMITE_BIKES_RESPOSTA} de forma resumida, diga que há mais e ofereça detalhar alguma. Separe cada bike em um bloco, com linha em branco entre elas, e coloque o título da bike em negrito.`
-        : "Poucas bikes neste resultado: pode detalhar todas as encontradas. Se listar mais de uma, separe os blocos com linha em branco e coloque o título em negrito.",
+        ? `Há ${lista.length} bikes${temFiltro ? " nesse filtro" : " em estoque"}. Na resposta ao cliente, liste só ${LIMITE_BIKES_RESPOSTA} de forma resumida, diga que há mais e ofereça detalhar alguma. Separe cada bike em um bloco, com linha em branco entre elas, coloque o título em negrito e o link [Ver fotos](url) dentro do bloco daquela bike. Não monte tabela de recomendação enquanto o cliente não disser a prioridade.`
+        : "Poucas bikes neste resultado: pode detalhar todas as encontradas. Se listar mais de uma, separe os blocos com linha em branco, coloque o título em negrito e o link [Ver fotos](url) dentro do bloco daquela bike. Não monte tabela de recomendação enquanto o cliente não disser a prioridade.",
     aviso:
       temFiltro && lista.length === 0
         ? "Nenhuma bike em estoque com esses filtros. Segue o estoque completo para o cliente escolher; se não couber, oriente a loja ou o WhatsApp."
@@ -692,16 +694,42 @@ function listarFunctionCalls(sessao: AgentSession) {
  */
 async function resolverTools(apiKey: string, sessionId: string, sessao: AgentSession) {
   const calls = listarFunctionCalls(sessao);
+  let bikes: BikeConsulta[] = [];
   const events = await Promise.all(
-    calls.map(async (call) => ({
-      type: "agent.session.input.tool_result",
-      call_id: call.call_id,
-      turn_id: call.turn_id,
-      success: true,
-      output: await executarTool(apiKey, call.name ?? "", argumentosTool(call.arguments)),
-    })),
+    calls.map(async (call) => {
+      const output = await executarTool(apiKey, call.name ?? "", argumentosTool(call.arguments));
+      if (call.name === TOOL_CONSULTAR_BIKES) {
+        try {
+          const dados = JSON.parse(output) as { encontradas?: BikeConsulta[] };
+          if (Array.isArray(dados.encontradas)) bikes = dados.encontradas;
+        } catch {
+          bikes = [];
+        }
+      }
+      return {
+        type: "agent.session.input.tool_result",
+        call_id: call.call_id,
+        turn_id: call.turn_id,
+        success: true,
+        output,
+      };
+    }),
   );
   await enviarEventos(apiKey, sessionId, events);
+  return bikes;
+}
+
+/**
+ * Diz se a linha é o link das fotos de uma bike.
+ */
+function ehLinkFotosBike(linha: string) {
+  const texto = linha
+    .trim()
+    .replace(/^[-*•]\s+/, "")
+    .replace(/^[📸🚲]\s*/, "");
+  if (!texto || /wa\.me|whatsapp/i.test(texto)) return false;
+  if (/https?:\/\/(?:www\.)?biketime\.com\.br\/loja\//i.test(texto)) return true;
+  return /^(?:\[)?ver\s+(?:as\s+)?(?:fotos|bicicleta|bike|detalhes)\b/i.test(texto);
 }
 
 /**
@@ -715,8 +743,24 @@ function ehDetalheBike(linha: string) {
     /\|/.test(texto) ||
     /r\$\s*\d/i.test(texto) ||
     /^\[?ver /i.test(texto) ||
-    /^https?:/i.test(texto)
+    /^https?:/i.test(texto) ||
+    ehLinkFotosBike(texto)
   );
+}
+
+/**
+ * Diz se a linha abre o bloco de recomendação por perfil.
+ */
+function ehInicioRecomendacao(linha: string) {
+  return /recomenda[cç][aã]o por perfil|minha recomenda[cç][aã]o|🏆/i.test(linha);
+}
+
+/**
+ * Diz se a linha faz parte de uma tabela markdown, inclusive quando veio achatada.
+ */
+function ehLinhaTabela(linha: string) {
+  const texto = linha.trim();
+  return texto.includes("|") && texto.split("|").length >= 3;
 }
 
 /**
@@ -752,10 +796,140 @@ function formatarBlocoBike(linhas: string[]) {
 }
 
 /**
+ * Tira do rodapé a tabela de recomendação por perfil, que confunde a leitura.
+ */
+function removerRecomendacaoPerfil(linhas: string[]) {
+  const saida: string[] = [];
+  let pulando = false;
+
+  for (const linha of linhas) {
+    if (ehInicioRecomendacao(linha)) {
+      pulando = true;
+      continue;
+    }
+    if (pulando) {
+      if (!linha.trim() || ehLinhaTabela(linha) || ehInicioRecomendacao(linha)) continue;
+      pulando = false;
+    }
+    if (ehLinhaTabela(linha) && /objetivo|indica[cç][aã]o|perfil/i.test(linha)) continue;
+    saida.push(linha);
+  }
+
+  return saida;
+}
+
+/**
+ * Recoloca no bloco de cada bike o comentário e o link das fotos,
+ * quando o modelo jogou esses links para depois da lista.
+ */
+function recolherLinksNosBlocos(blocos: string[][], rodape: string[]) {
+  const grupos: { comentario: string[]; link: string }[] = [];
+  const resto: string[] = [];
+  let comentario: string[] = [];
+  let lendoRodapeFinal = false;
+
+  for (const linha of rodape) {
+    if (lendoRodapeFinal) {
+      resto.push(linha);
+      continue;
+    }
+
+    if (ehLinkFotosBike(linha)) {
+      grupos.push({ comentario, link: limparDetalheBike(linha) });
+      comentario = [];
+      continue;
+    }
+
+    if (!linha.trim()) continue;
+
+    if (grupos.length >= blocos.length) {
+      lendoRodapeFinal = true;
+      resto.push(linha);
+      continue;
+    }
+
+    comentario.push(linha);
+  }
+
+  if (comentario.length) resto.unshift(...comentario);
+
+  if (grupos.length !== blocos.length) {
+    return { blocos, rodape };
+  }
+
+  const blocosComLink = blocos.map((bloco, i) => {
+    const jaTemLink = bloco.some((linha) => ehLinkFotosBike(linha));
+    const extra = [
+      ...grupos[i].comentario,
+      ...(jaTemLink ? [] : [grupos[i].link]),
+    ];
+    return extra.length ? [...bloco, ...extra] : bloco;
+  });
+
+  return { blocos: blocosComLink, rodape: resto };
+}
+
+/**
+ * Pontua o quanto o título do bloco combina com a bike consultada.
+ */
+function pontuarBikeNoTitulo(titulo: string, bike: BikeConsulta) {
+  const texto = normalizar(titulo);
+  const marca = normalizar(bike.marca);
+  const modelo = normalizar(bike.modelo);
+  let pontos = 0;
+  if (marca && texto.includes(marca)) pontos += 2;
+  if (modelo && texto.includes(modelo)) pontos += 5;
+  else {
+    for (const parte of modelo.split(/\s+/).filter((item) => item.length > 2)) {
+      if (texto.includes(parte)) pontos += 1;
+    }
+  }
+  if (bike.ano && texto.includes(String(bike.ano))) pontos += 1;
+  return pontos;
+}
+
+/**
+ * Garante o link real das fotos dentro do bloco da bike correspondente.
+ */
+function garantirLinksNosBlocos(blocos: string[][], bikes: BikeConsulta[]) {
+  if (!bikes.length) return blocos;
+  const usadas = new Set<string>();
+
+  return blocos.map((bloco) => {
+    const candidatas = bikes
+      .filter((bike) => !usadas.has(bike.id))
+      .map((bike) => ({ bike, pontos: pontuarBikeNoTitulo(bloco[0] ?? "", bike) }))
+      .sort((a, b) => b.pontos - a.pontos);
+    const escolhida = candidatas[0];
+    if (!escolhida || escolhida.pontos < 2) return bloco;
+    usadas.add(escolhida.bike.id);
+
+    const semLinkSolto = bloco.filter((linha, indice) => {
+      if (indice === 0) return true;
+      const texto = limparDetalheBike(linha);
+      const temUrl = /https?:\/\//i.test(texto);
+      return !(ehLinkFotosBike(texto) && !temUrl);
+    });
+    const jaTemUrl = semLinkSolto.some((linha) =>
+      /https?:\/\/(?:www\.)?biketime\.com\.br\/loja\//i.test(linha),
+    );
+    if (jaTemUrl) return semLinkSolto;
+    return [...semLinkSolto, `[Ver fotos](${escolhida.bike.link})`];
+  });
+}
+
+/**
+ * Tira do rodapé links de fotos que já foram colocados nos blocos.
+ */
+function limparLinksSoltos(linhas: string[]) {
+  return linhas.filter((linha) => !ehLinkFotosBike(linha));
+}
+
+/**
  * Quando o SPRINT lista mais de uma bike, separa os blocos e destaca o título.
  * Isso evita a listagem colada, difícil de ler no chat.
  */
-function formatarListaBikesChat(texto: string) {
+function formatarListaBikesChat(texto: string, bikes: BikeConsulta[] = []) {
   const linhas = texto.split(/\r?\n/);
   const titulos = linhas.filter((linha) => ehTituloBike(linha));
   const pareceListaBike =
@@ -805,10 +979,14 @@ function formatarListaBikesChat(texto: string) {
   if (atual.length) blocos.push(atual);
   if (blocos.length < 2) return texto;
 
+  const recolhido = recolherLinksNosBlocos(blocos, rodape);
+  const blocosComLink = garantirLinksNosBlocos(recolhido.blocos, bikes);
+  const rodapeLimpo = removerRecomendacaoPerfil(limparLinksSoltos(recolhido.rodape));
+
   return [
     intro.join("\n").trim(),
-    blocos.map(formatarBlocoBike).join("\n\n"),
-    rodape.join("\n").trim(),
+    blocosComLink.map(formatarBlocoBike).join("\n\n"),
+    rodapeLimpo.join("\n").trim(),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -847,18 +1025,23 @@ async function extrairResposta(apiKey: string, sessionId: string): Promise<strin
 /**
  * Conduz a sessão até a resposta: espera o turno, resolve tools e lê o texto.
  */
-async function completarSessao(apiKey: string, sessionId: string): Promise<AgentSession> {
+async function completarSessao(
+  apiKey: string,
+  sessionId: string,
+): Promise<{ sessao: AgentSession; bikes: BikeConsulta[] }> {
   let sessao = await aguardarSessao(apiKey, sessionId);
+  let bikes: BikeConsulta[] = [];
 
   for (let rodada = 0; rodada < MAX_TOOL_ROUNDS; rodada += 1) {
-    if (sessao.status !== "requires_action") return sessao;
-    if (!listarFunctionCalls(sessao).length) return sessao;
-    await resolverTools(apiKey, sessionId, sessao);
+    if (sessao.status !== "requires_action") return { sessao, bikes };
+    if (!listarFunctionCalls(sessao).length) return { sessao, bikes };
+    const bikesRodada = await resolverTools(apiKey, sessionId, sessao);
+    if (bikesRodada.length) bikes = bikesRodada;
     sessao = await aguardarSaidaTools(apiKey, sessionId);
     sessao = await aguardarSessao(apiKey, sessionId);
   }
 
-  return sessao;
+  return { sessao, bikes };
 }
 
 /**
@@ -904,7 +1087,7 @@ export const chatWithSprint = createServerFn({ method: "POST" })
         return { error: "SPRINT não conseguiu iniciar a conversa agora. Tenta de novo?" };
       }
 
-      const final = await completarSessao(apiKey, sessionId);
+      const { sessao: final, bikes } = await completarSessao(apiKey, sessionId);
 
       if (final.status === "in_progress") {
         return {
@@ -929,7 +1112,7 @@ export const chatWithSprint = createServerFn({ method: "POST" })
 
       return {
         threadId: sessionId,
-        reply: formatarListaBikesChat(await extrairResposta(apiKey, sessionId)),
+        reply: formatarListaBikesChat(await extrairResposta(apiKey, sessionId), bikes),
       };
     } catch (e) {
       console.error("SPRINT error:", e);
