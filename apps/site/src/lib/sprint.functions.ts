@@ -9,11 +9,16 @@ const inputSchema = z.object({
 });
 
 const OPENAI_BASE = "https://api.openai.com/v1";
-const DEFAULT_MODEL = "gpt-6-luna";
+const DEFAULT_AGENT_ID = "agent_6b2c1e6f9fc08191809053efda71e8de";
+const DEFAULT_VECTOR_STORE_ID = "vs_6b2c1f645398819186b8bf718555a9bd";
 const TOOL_CONSULTAR_PRECOS = "consultar_precos";
 const TOOL_CONSULTAR_BIKES = "consultar_bikes";
+const TOOL_CONSULTAR_SERVICOS = "consultar_servicos";
 const MAX_TOOL_ROUNDS = 4;
 const LIMITE_BIKES_RESPOSTA = 5;
+const LIMITE_TRECHOS_SERVICO = 5;
+const POLL_INTERVAL_MS = 800;
+const SESSION_TIMEOUT_MS = 55000;
 
 const HEADERS_BASE = (key: string) => ({
   Authorization: `Bearer ${key}`,
@@ -21,40 +26,19 @@ const HEADERS_BASE = (key: string) => ({
 });
 
 /**
- * Instruções do SPRINT. Ficam no código porque a Assistants API foi desligada
- * e a Responses API recebe modelo, instruções e tools em cada chamada.
+ * Regras operacionais do site. São anexadas às instruções do agente salvo
+ * para o SPRINT usar as tools locais de serviços, preços e estoque.
  */
-const SPRINT_INSTRUCTIONS = `Você é o SPRINT, assistente virtual da Bike Time, oficina e loja de bicicletas em São Paulo.
+const SPRINT_REGRAS_SITE = `## Integrações do site Bike Time
 
-Fale em português do Brasil, de forma cordial, objetiva e próxima. Não invente preços, prazos, estoque ou diagnósticos técnicos. Quando não souber, oriente o cliente a falar no WhatsApp.
+Você está no chat do site. Use as tools abaixo antes de responder dados comerciais.
 
-Dados oficiais:
-- Nome: Bike Time / BikeTime
-- Endereço: Rua Dr. Franco da Rocha, 404 — Perdizes, São Paulo · SP
-- WhatsApp e telefone: 11 96168-0346
-- E-mail: contato@biketime.com.br
-- Instagram: @bike.time
-- Site: https://www.biketime.com.br
-- Horário: segunda a sexta, 9h às 19h; sábado, 9h às 14h
-- História: a Bike Time nasceu em 1999; em 2011 tornou-se o primeiro Shimano Service Center de São Paulo; desde 2020 é liderada por Fábio Tavares.
-
-Serviços da oficina:
-- Revisão Simples, Revisão Intermediária e Revisão Premium
-- Bike Fit
-- Upgrade de componentes
-- Montagem profissional
-- Ajustes finos
-- Lavagem técnica
-- Mala bike
-- Delivery: coleta e entrega da bicicleta, agendados pelo WhatsApp
-
-Loja virtual: bikes novas, seminovas e usadas em https://www.biketime.com.br/loja
-
-Regras:
-- Para valores de serviço, chame a tool consultar_precos com um termo de busca (ex.: revisão, bike fit, lavagem).
-- Use somente os valores devolvidos pela tool. Se a tool não encontrar o item, mostre a amostra e oriente o WhatsApp.
-- Para bikes à venda, estoque, marca, modelo, tamanho ou preço de bicicleta, chame a tool consultar_bikes.
-- A tool consulta a base inteira do showroom. Use o total e o resumo devolvidos; não trate a loja como se tivesse só as primeiras bikes.
+- Para explicar o que um serviço inclui, como funciona ou o que contempla, chame consultar_servicos com um termo de busca.
+- Use os trechos devolvidos por consultar_servicos. Não invente etapas, itens inclusos ou condições do serviço.
+- Para valores de serviço, chame consultar_precos. Use somente os valores devolvidos pela tool.
+- A base de serviços descreve o atendimento; o preço oficial vem só de consultar_precos.
+- Para bikes à venda, estoque, marca, modelo, tamanho ou preço de bicicleta, chame consultar_bikes.
+- A tool consulta a base inteira do showroom. Use o total e o resumo devolvidos.
 - Informe somente as bikes devolvidas por consultar_bikes. Não invente estoque, tamanho ou preço de bike.
 - Se o cliente pedir uma bike específica, detalhe essa bike: marca, modelo, ano, tamanho, cor, categoria, condição, preço e link.
 - Se a pergunta for uma listagem e houver mais de 5 bikes, mostre só 5 de forma resumida (marca, modelo, tamanho e preço).
@@ -65,6 +49,24 @@ Regras:
 - Respostas curtas, em markdown simples quando ajudar a leitura.`;
 
 const SPRINT_TOOLS = [
+  {
+    type: "function",
+    name: TOOL_CONSULTAR_SERVICOS,
+    description:
+      "Consulta a base oficial de serviços da Bike Time no vector store. Use quando o cliente perguntar o que é, o que inclui, como funciona ou quais etapas tem um serviço da oficina.",
+    parameters: {
+      type: "object",
+      properties: {
+        busca: {
+          type: "string",
+          description:
+            "Termo de busca, por exemplo: revisão premium, bike fit, lavagem, delivery, montagem.",
+        },
+      },
+      required: ["busca"],
+      additionalProperties: false,
+    },
+  },
   {
     type: "function",
     name: TOOL_CONSULTAR_PRECOS,
@@ -81,7 +83,6 @@ const SPRINT_TOOLS = [
       required: ["busca"],
       additionalProperties: false,
     },
-    strict: true,
   },
   {
     type: "function",
@@ -116,7 +117,6 @@ const SPRINT_TOOLS = [
       required: ["busca", "categoria", "marca", "tamanho", "condicao"],
       additionalProperties: false,
     },
-    strict: true,
   },
 ];
 
@@ -135,21 +135,41 @@ type ConsultaBikesArgs = {
   condicao?: string;
 };
 
-type ResponseOutputItem = {
+type AgentSession = {
+  id?: string;
+  status?: string;
+  error?: string | { message?: string } | null;
+  required_actions?: AgentRequiredAction[];
+};
+
+type AgentRequiredAction = {
   type?: string;
   call_id?: string;
   name?: string;
-  arguments?: string;
-  content?: Array<{ type?: string; text?: string }>;
+  arguments?: unknown;
+  turn_id?: string;
 };
 
-type ResponsePayload = {
-  id?: string;
-  status?: string;
-  output?: ResponseOutputItem[];
-  output_text?: string;
-  error?: { message?: string };
+type AgentSessionItem = {
+  type?: string;
+  role?: string;
+  phase?: string | null;
+  content?: Array<{ type?: string; text?: string }> | string;
 };
+
+/**
+ * Lê o ID do agente salvo, com fallback para o SprintBot da Bike Time.
+ */
+function agentId() {
+  return process.env.OPENAI_AGENT_ID?.trim() || DEFAULT_AGENT_ID;
+}
+
+/**
+ * Lê o ID do vector store de serviços, com fallback para BikeTimeServicos.
+ */
+function vectorStoreId() {
+  return process.env.OPENAI_VECTOR_STORE_ID?.trim() || DEFAULT_VECTOR_STORE_ID;
+}
 
 /**
  * Chama a API REST da OpenAI e devolve o JSON.
@@ -164,7 +184,22 @@ async function openai(path: string, key: string, init?: RequestInit) {
     const text = await res.text();
     throw new Error(`OpenAI ${res.status}: ${text}`);
   }
-  return res.json();
+  if (res.status === 204) return {};
+  const text = await res.text();
+  return text ? JSON.parse(text) : {};
+}
+
+/**
+ * Chama a Agents API, que exige o header beta `OpenAI-Beta: agents=v1`.
+ */
+async function openaiAgents(path: string, key: string, init?: RequestInit) {
+  return openai(path, key, {
+    ...init,
+    headers: {
+      "OpenAI-Beta": "agents=v1",
+      ...(init?.headers ?? {}),
+    },
+  });
 }
 
 /**
@@ -183,6 +218,22 @@ function normalizar(valor: string | null | undefined) {
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .trim();
+}
+
+/**
+ * Espera um intervalo curto entre consultas de status da sessão.
+ */
+function esperar(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Converte os argumentos da function call para JSON em texto.
+ */
+function argumentosTool(raw: unknown): string {
+  if (typeof raw === "string") return raw || "{}";
+  if (raw && typeof raw === "object") return JSON.stringify(raw);
+  return "{}";
 }
 
 /**
@@ -254,6 +305,68 @@ async function consultarPrecos(busca: string): Promise<{
         ? "Nenhum serviço com esse termo. Segue uma amostra do catálogo; se não couber, oriente WhatsApp."
         : undefined,
   };
+}
+
+/**
+ * Busca trechos da base de serviços no vector store da OpenAI.
+ * A Agents API não aceita file_search nativo; a tool roda no servidor do site.
+ */
+async function consultarServicos(
+  apiKey: string,
+  busca: string,
+): Promise<{
+  encontrados: Array<{ arquivo: string; score: number; trecho: string }>;
+  total: number;
+  aviso?: string;
+}> {
+  const q = busca.trim();
+  if (!q) {
+    return {
+      encontrados: [],
+      total: 0,
+      aviso: "Informe um termo de busca (ex.: revisão premium, lavagem).",
+    };
+  }
+
+  try {
+    const result = await openai(`/vector_stores/${vectorStoreId()}/search`, apiKey, {
+      method: "POST",
+      body: JSON.stringify({
+        query: q,
+        max_num_results: LIMITE_TRECHOS_SERVICO,
+        rewrite_query: true,
+      }),
+    });
+
+    const hits = Array.isArray(result.data) ? result.data : [];
+    const encontrados = hits
+      .map((hit: { filename?: string; score?: number; content?: Array<{ text?: string }> }) => ({
+        arquivo: hit.filename || "servicos-bike-time",
+        score: Number(hit.score) || 0,
+        trecho: (hit.content ?? [])
+          .map((parte) => parte.text ?? "")
+          .filter(Boolean)
+          .join("\n")
+          .trim(),
+      }))
+      .filter((hit: { trecho: string }) => hit.trecho);
+
+    return {
+      encontrados,
+      total: encontrados.length,
+      aviso:
+        encontrados.length === 0
+          ? "Nenhum trecho encontrado na base de serviços. Oriente o WhatsApp se o cliente precisar de detalhe."
+          : undefined,
+    };
+  } catch (e) {
+    console.error("SPRINT consultar_servicos:", e);
+    return {
+      encontrados: [],
+      total: 0,
+      aviso: "Não foi possível consultar a base de serviços agora.",
+    };
+  }
 }
 
 /**
@@ -409,14 +522,19 @@ async function consultarBikes(filtros: ConsultaBikesArgs): Promise<{
 }
 
 /**
- * Executa a tool pedida pelo modelo e devolve o output em JSON.
+ * Executa a tool pedida pelo agente e devolve o output em JSON.
  */
-async function executarTool(name: string, rawArgs: string): Promise<string> {
+async function executarTool(apiKey: string, name: string, rawArgs: string): Promise<string> {
   let args: ConsultaBikesArgs & { busca?: string } = {};
   try {
     args = JSON.parse(rawArgs || "{}") as ConsultaBikesArgs & { busca?: string };
   } catch {
     args = {};
+  }
+
+  if (name === TOOL_CONSULTAR_SERVICOS) {
+    const result = await consultarServicos(apiKey, args.busca ?? "");
+    return JSON.stringify(result);
   }
 
   if (name === TOOL_CONSULTAR_PRECOS) {
@@ -435,94 +553,206 @@ async function executarTool(name: string, rawArgs: string): Promise<string> {
 }
 
 /**
- * Extrai o texto final da Responses API.
+ * Busca o agente salvo para reaproveitar as instruções oficiais do SprintBot.
  */
-function extrairTexto(response: ResponsePayload): string {
-  if (response.output_text?.trim()) return response.output_text.trim();
-
-  const partes =
-    response.output
-      ?.filter((item) => item.type === "message")
-      .flatMap((item) => item.content ?? [])
-      .filter((c) => c.type === "output_text")
-      .map((c) => c.text ?? "")
-      .filter(Boolean) ?? [];
-
-  return partes.join("\n\n").trim() || "...";
+async function carregarAgente(apiKey: string): Promise<{ instructions?: string | null }> {
+  return openaiAgents(`/agents/${agentId()}`, apiKey, { method: "GET" });
 }
 
 /**
- * Lista as function calls pendentes na resposta do modelo.
+ * Monta as tools e as instruções da sessão: agente salvo + regras do site.
  */
-function listarFunctionCalls(response: ResponsePayload) {
-  return (response.output ?? []).filter(
-    (item) => item.type === "function_call" && item.call_id && item.name,
+async function configSessao(apiKey: string) {
+  let instrucoes = SPRINT_REGRAS_SITE;
+  try {
+    const agente = await carregarAgente(apiKey);
+    const base = String(agente.instructions || "").trim();
+    if (base) instrucoes = `${base}\n\n${SPRINT_REGRAS_SITE}`;
+  } catch (e) {
+    console.error("SPRINT carregar agente:", e);
+  }
+
+  return {
+    instructions: instrucoes,
+    tools: SPRINT_TOOLS,
+  };
+}
+
+/**
+ * Cria uma sessão do agente salvo e envia a primeira mensagem do cliente.
+ */
+async function criarSessao(apiKey: string, message: string): Promise<AgentSession> {
+  const agent = await configSessao(apiKey);
+  return openaiAgents("/agents/sessions", apiKey, {
+    method: "POST",
+    body: JSON.stringify({
+      agent_id: agentId(),
+      agent,
+      environment: { type: "none" },
+      input: message,
+    }),
+  }) as Promise<AgentSession>;
+}
+
+/**
+ * Lê o estado atual da sessão do agente.
+ */
+async function lerSessao(apiKey: string, sessionId: string): Promise<AgentSession> {
+  return openaiAgents(`/agents/sessions/${sessionId}`, apiKey, {
+    method: "GET",
+  }) as Promise<AgentSession>;
+}
+
+/**
+ * Envia eventos para a sessão: nova mensagem ou resultado de tool.
+ */
+async function enviarEventos(apiKey: string, sessionId: string, events: unknown[]) {
+  await openaiAgents(`/agents/sessions/${sessionId}/events`, apiKey, {
+    method: "POST",
+    body: JSON.stringify({ events }),
+  });
+}
+
+/**
+ * Envia a próxima mensagem do cliente para uma sessão já existente.
+ */
+async function enviarMensagem(apiKey: string, sessionId: string, message: string) {
+  await enviarEventos(apiKey, sessionId, [
+    {
+      type: "agent.session.input.message",
+      input: [
+        {
+          role: "user",
+          content: [{ type: "input_text", text: message }],
+        },
+      ],
+    },
+  ]);
+}
+
+/**
+ * Aguarda a sessão sair de `in_progress` ou estourar o tempo limite.
+ */
+async function aguardarSessao(apiKey: string, sessionId: string): Promise<AgentSession> {
+  const inicio = Date.now();
+  let sessao = await lerSessao(apiKey, sessionId);
+
+  while (sessao.status === "in_progress" && Date.now() - inicio < SESSION_TIMEOUT_MS) {
+    await esperar(POLL_INTERVAL_MS);
+    sessao = await lerSessao(apiKey, sessionId);
+  }
+
+  return sessao;
+}
+
+/**
+ * Depois de enviar mensagem ou resultado de tool, espera o turno novo sair de `idle`.
+ * Sem isso, a sessão ainda pode devolver a resposta anterior.
+ */
+async function aguardarInicioTurno(apiKey: string, sessionId: string): Promise<AgentSession> {
+  const inicio = Date.now();
+  let sessao = await lerSessao(apiKey, sessionId);
+
+  while (sessao.status === "idle" && Date.now() - inicio < 8000) {
+    await esperar(POLL_INTERVAL_MS);
+    sessao = await lerSessao(apiKey, sessionId);
+  }
+
+  return sessao;
+}
+
+/**
+ * Depois de devolver o resultado da tool, espera a sessão deixar `requires_action`.
+ */
+async function aguardarSaidaTools(apiKey: string, sessionId: string): Promise<AgentSession> {
+  const inicio = Date.now();
+  let sessao = await lerSessao(apiKey, sessionId);
+
+  while (sessao.status === "requires_action" && Date.now() - inicio < 8000) {
+    await esperar(POLL_INTERVAL_MS);
+    sessao = await lerSessao(apiKey, sessionId);
+  }
+
+  return sessao;
+}
+
+/**
+ * Lista as function calls pendentes na sessão.
+ */
+function listarFunctionCalls(sessao: AgentSession) {
+  return (sessao.required_actions ?? []).filter(
+    (acao) => acao.type === "function_call" && acao.call_id && acao.name && acao.turn_id,
   );
 }
 
 /**
- * Cria uma conversation na OpenAI para guardar o histórico do chat.
+ * Executa as tools pedidas e devolve os resultados para a sessão.
  */
-async function criarConversation(apiKey: string): Promise<string> {
-  const conversation = await openai("/conversations", apiKey, {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
-  return conversation.id as string;
+async function resolverTools(apiKey: string, sessionId: string, sessao: AgentSession) {
+  const calls = listarFunctionCalls(sessao);
+  const events = await Promise.all(
+    calls.map(async (call) => ({
+      type: "agent.session.input.tool_result",
+      call_id: call.call_id,
+      turn_id: call.turn_id,
+      success: true,
+      output: await executarTool(apiKey, call.name ?? "", argumentosTool(call.arguments)),
+    })),
+  );
+  await enviarEventos(apiKey, sessionId, events);
 }
 
 /**
- * Envia uma response vinculada à conversation, com instruções e tools do SPRINT.
+ * Extrai o texto da última resposta final do agente.
  */
-async function criarResponse(
-  apiKey: string,
-  conversationId: string,
-  input: unknown,
-): Promise<ResponsePayload> {
-  const model = process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
-  return openai("/responses", apiKey, {
-    method: "POST",
-    body: JSON.stringify({
-      model,
-      instructions: SPRINT_INSTRUCTIONS,
-      tools: SPRINT_TOOLS,
-      conversation: conversationId,
-      input,
-    }),
-  }) as Promise<ResponsePayload>;
+async function extrairResposta(apiKey: string, sessionId: string): Promise<string> {
+  const items = await openaiAgents(
+    `/agents/sessions/${sessionId}/items?order=desc&limit=20`,
+    apiKey,
+    { method: "GET" },
+  );
+  const lista = (items.data ?? []) as AgentSessionItem[];
+  const mensagem = lista.find(
+    (item) =>
+      item.type === "message" &&
+      item.role === "assistant" &&
+      (item.phase === "final_answer" || item.phase == null),
+  );
+
+  if (!mensagem) return "...";
+  if (typeof mensagem.content === "string") return mensagem.content.trim() || "...";
+
+  const texto = (mensagem.content ?? [])
+    .filter((parte) => parte.type === "output_text" || parte.text)
+    .map((parte) => parte.text ?? "")
+    .filter(Boolean)
+    .join("\n\n")
+    .trim();
+
+  return texto || "...";
 }
 
 /**
- * Resolve function calls em loop até o modelo devolver texto ou atingir o limite.
+ * Conduz a sessão até a resposta: espera o turno, resolve tools e lê o texto.
  */
-async function completarComTools(
-  apiKey: string,
-  conversationId: string,
-  primeira: ResponsePayload,
-): Promise<ResponsePayload> {
-  let atual = primeira;
+async function completarSessao(apiKey: string, sessionId: string): Promise<AgentSession> {
+  let sessao = await aguardarSessao(apiKey, sessionId);
 
   for (let rodada = 0; rodada < MAX_TOOL_ROUNDS; rodada += 1) {
-    const calls = listarFunctionCalls(atual);
-    if (!calls.length) return atual;
-
-    const outputs = await Promise.all(
-      calls.map(async (call) => ({
-        type: "function_call_output",
-        call_id: call.call_id,
-        output: await executarTool(call.name ?? "", call.arguments ?? "{}"),
-      })),
-    );
-
-    atual = await criarResponse(apiKey, conversationId, outputs);
+    if (sessao.status !== "requires_action") return sessao;
+    if (!listarFunctionCalls(sessao).length) return sessao;
+    await resolverTools(apiKey, sessionId, sessao);
+    sessao = await aguardarSaidaTools(apiKey, sessionId);
+    sessao = await aguardarSessao(apiKey, sessionId);
   }
 
-  return atual;
+  return sessao;
 }
 
 /**
- * Server function do chat SPRINT (Responses API + Conversations API + tools consultar_precos e consultar_bikes).
- * `threadId` continua no contrato do chat e agora guarda o ID da conversation (`conv_...`).
+ * Server function do chat SPRINT.
+ * Chama o agente salvo SprintBot, consulta serviços no vector store e mantém
+ * as tools locais de preço e estoque. `threadId` guarda o ID da sessão (`sess_...`).
  */
 export const chatWithSprint = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => inputSchema.parse(data))
@@ -536,30 +766,56 @@ export const chatWithSprint = createServerFn({ method: "POST" })
 
     try {
       const recebido = data.threadId?.trim() || "";
-      let conversationId = recebido.startsWith("conv_") ? recebido : "";
+      let sessionId = recebido.startsWith("sess_") ? recebido : "";
+      let sessao: AgentSession | null = null;
 
-      if (!conversationId) {
-        conversationId = await criarConversation(apiKey);
+      if (sessionId) {
+        try {
+          sessao = await lerSessao(apiKey, sessionId);
+          if (sessao.status === "in_progress") {
+            sessao = await aguardarSessao(apiKey, sessionId);
+          }
+          await enviarMensagem(apiKey, sessionId, data.message);
+          await aguardarInicioTurno(apiKey, sessionId);
+        } catch (e) {
+          console.error("SPRINT sessão anterior indisponível:", e);
+          sessionId = "";
+        }
       }
 
-      const primeira = await criarResponse(apiKey, conversationId, data.message);
-      const final = await completarComTools(apiKey, conversationId, primeira);
+      if (!sessionId) {
+        sessao = await criarSessao(apiKey, data.message);
+        sessionId = String(sessao.id || "");
+      }
 
-      if (final.status && final.status !== "completed") {
+      if (!sessionId) {
+        return { error: "SPRINT não conseguiu iniciar a conversa agora. Tenta de novo?" };
+      }
+
+      const final = await completarSessao(apiKey, sessionId);
+
+      if (final.status === "in_progress") {
         return {
-          threadId: conversationId,
+          threadId: sessionId,
+          error: "SPRINT ainda está pensando. Tenta de novo em instantes?",
+        };
+      }
+
+      if (final.status && final.status !== "idle") {
+        return {
+          threadId: sessionId,
           error: `SPRINT não conseguiu responder agora (${final.status}). Tenta de novo?`,
         };
       }
 
       if (listarFunctionCalls(final).length) {
         return {
-          threadId: conversationId,
+          threadId: sessionId,
           error: "SPRINT não conseguiu concluir a consulta agora. Tenta de novo?",
         };
       }
 
-      return { threadId: conversationId, reply: extrairTexto(final) };
+      return { threadId: sessionId, reply: await extrairResposta(apiKey, sessionId) };
     } catch (e) {
       console.error("SPRINT error:", e);
       return {
