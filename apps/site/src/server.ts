@@ -74,6 +74,10 @@ export default {
         const { receberWebhookAsaas } = await import("./lib/asaas-webhook");
         return receberWebhookAsaas(request);
       }
+      /** A antiga simulação da home agora é a página principal. */
+      if (url.pathname === "/novapagina.html" || url.pathname === "/novapagina") {
+        return Response.redirect(new URL("/", url), 301);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

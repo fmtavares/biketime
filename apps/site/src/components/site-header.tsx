@@ -1,31 +1,24 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CircleUser, LogOut, Menu, ShoppingBag, Store, User, X } from "lucide-react";
+import { CircleUser, LogOut, Menu, ShoppingBag, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import logo from "@/assets/logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { useCarrinho } from "@/lib/carrinho";
 
-/** Links à esquerda do Showroom no menu. */
-const linksAntes = [
+/**
+ * Itens do menu principal, na ordem de exibição.
+ * Loja Virtual entra logo após Home; Sobre fica imediatamente antes de Contato.
+ */
+const links = [
   { to: "/", label: "Home" },
-  { to: "/sobre", label: "Sobre" },
+  { to: "/loja", label: "Loja Virtual" },
   { to: "/servicos", label: "Serviços" },
   { to: "/delivery", label: "Delivery" },
-] as const;
-
-/** Links à direita do Showroom no menu. */
-const linksDepois = [
   { to: "/equipe", label: "Equipe" },
   { to: "/eventos", label: "Eventos" },
+  { to: "/sobre", label: "Sobre" },
   { to: "/contato", label: "Contato" },
 ] as const;
-
-/** Lista completa na ordem do menu (mobile e desktop). */
-const links = [
-  ...linksAntes,
-  { to: "/loja", label: "Showroom", featured: true as const },
-  ...linksDepois,
-];
 
 /**
  * Renderiza um link comum do menu (sem destaque).
@@ -66,48 +59,7 @@ function NavLink({
 }
 
 /**
- * Link destacado do Showroom (ícone + label) no centro do menu.
- * Usa o amarelo primary da marca para chamar atenção sem sair da identidade.
- */
-function ShowroomLink({
-  onNavigate,
-  mobile = false,
-}: {
-  onNavigate?: () => void;
-  mobile?: boolean;
-}) {
-  if (mobile) {
-    return (
-      <Link
-        to="/loja"
-        onClick={onNavigate}
-        className="my-1 inline-flex w-fit items-center gap-2 rounded-full bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
-      >
-        <Store size={16} strokeWidth={1.75} />
-        Showroom
-      </Link>
-    );
-  }
-
-  return (
-    <Link
-      to="/loja"
-      aria-label="Showroom"
-      title="Showroom"
-      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground shadow-[0_0_20px_-4px_oklch(0.87_0.18_95_/_0.55)] transition-[filter,transform] hover:brightness-110 active:scale-[0.98]"
-      activeProps={{
-        className:
-          "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground ring-2 ring-primary/50 shadow-[0_0_24px_-4px_oklch(0.87_0.18_95_/_0.7)]",
-      }}
-    >
-      <Store size={15} strokeWidth={1.75} />
-      Showroom
-    </Link>
-  );
-}
-
-/**
- * Cabeçalho do site: navegação (com Showroom destacado), Login / Minha conta e Sair.
+ * Cabeçalho do site: navegação, Login / Minha conta e Sair.
  */
 export function SiteHeader() {
   const navigate = useNavigate();
@@ -153,11 +105,7 @@ export function SiteHeader() {
         </Link>
 
         <nav className="hidden items-center gap-5 lg:gap-7 md:flex">
-          {linksAntes.map((l) => (
-            <NavLink key={l.to} to={l.to} label={l.label} />
-          ))}
-          <ShowroomLink />
-          {linksDepois.map((l) => (
+          {links.map((l) => (
             <NavLink key={l.to} to={l.to} label={l.label} />
           ))}
         </nav>
@@ -220,19 +168,15 @@ export function SiteHeader() {
       {open && (
         <div className="border-t border-border/60 bg-background md:hidden">
           <nav className="container-px mx-auto flex max-w-7xl flex-col py-4">
-            {links.map((l) =>
-              "featured" in l && l.featured ? (
-                <ShowroomLink key={l.to} mobile onNavigate={() => setOpen(false)} />
-              ) : (
-                <NavLink
-                  key={l.to}
-                  to={l.to}
-                  label={l.label}
-                  mobile
-                  onNavigate={() => setOpen(false)}
-                />
-              ),
-            )}
+            {links.map((l) => (
+              <NavLink
+                key={l.to}
+                to={l.to}
+                label={l.label}
+                mobile
+                onNavigate={() => setOpen(false)}
+              />
+            ))}
             {!logado && (
               <Link
                 to="/login"
@@ -259,7 +203,7 @@ export function SiteHeader() {
 }
 
 /**
- * Atalho do carrinho do showroom, com a quantidade de itens.
+ * Atalho do carrinho da loja virtual, com a quantidade de itens.
  */
 function LinkCarrinho({ quantidade }: { quantidade: number }) {
   return (

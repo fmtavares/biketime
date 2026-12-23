@@ -1,50 +1,438 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Wrench, Activity, Shield, Sparkles, Cog, Droplets, Settings2,
-  ArrowRight, CheckCircle2, Zap, Award, Clock, Users,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import heroBike from "@/assets/hero-bike.jpg";
-import workshop from "@/assets/workshop.jpg";
-import { TestimonialsCarousel } from "@/components/testimonials-carousel";
+import { PrecoShowroom } from "@/components/preco-showroom";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  etiquetaCondicao,
+  precoVitrine,
+  type LojaBike,
+} from "@/lib/loja";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "BikeTime · Oficina de Bicicleta em São Paulo (Zona Oeste)" },
-      { name: "description", content: "Oficina de bike premium na zona oeste de São Paulo. Bike fit, revisão completa, manutenção, montagem e upgrades de alta performance. Agende pelo WhatsApp." },
-      { property: "og:title", content: "BikeTime · Oficina de Bicicleta em São Paulo (Zona Oeste)" },
-      { property: "og:description", content: "Bike fit, revisão e manutenção de bicicletas na zona oeste de SP. Atendimento técnico especializado para ciclistas exigentes." },
+      { title: "BikeTime · Bikes à venda e oficina em São Paulo" },
+      {
+        name: "description",
+        content:
+          "Bikes novas, seminovas e usadas revisadas pela oficina BikeTime. Marketplace e manutenção de alta performance na zona oeste de São Paulo.",
+      },
+      { property: "og:title", content: "BikeTime · Bikes à venda e oficina em São Paulo" },
+      {
+        property: "og:description",
+        content:
+          "Vitrine de bikes revisadas e oficina premium na zona oeste de SP. Filtre por categoria, fale no WhatsApp ou agende um serviço.",
+      },
       { property: "og:url", content: "https://biketime.com.br/" },
     ],
-    links: [
-      { rel: "canonical", href: "https://biketime.com.br/" },
-    ],
+    links: [{ rel: "canonical", href: "https://biketime.com.br/" }],
   }),
   component: HomePage,
 });
 
-const services = [
-  { icon: Wrench, title: "Revisão Completa", desc: "Diagnóstico técnico ponta a ponta com checklist de mais de 40 pontos." },
-  { icon: Activity, title: "Bike Fit", desc: "Posicionamento profissional para mais conforto, potência e prevenção de lesões." },
-  
-  { icon: Cog, title: "Upgrade de Componentes", desc: "Curadoria e instalação dos melhores grupos, rodas e cockpits do mercado." },
-  { icon: Settings2, title: "Montagem Profissional", desc: "Montagem de bikes novas com torque calibrado e regulagem de precisão." },
-  { icon: Droplets, title: "Lavagem Técnica", desc: "Lavagem detalhada com produtos específicos para componentes e transmissão." },
-  { icon: Sparkles, title: "Ajustes Finos", desc: "Tunagem de câmbio, freios e cockpit para a melhor experiência de pedalada." },
-];
+/** Quantidade máxima de bikes na página inicial. */
+const LIMITE_VITRINE = 6;
 
-const differentials = [
-  { icon: Award, title: "Técnicos Especializados", desc: "Equipe com formação contínua nas principais marcas e tecnologias." },
-  { icon: Zap, title: "Ferramental Profissional", desc: "Bancadas e ferramentas de alta precisão para cada componente." },
-  { icon: Users, title: "Atendimento Premium", desc: "Diagnóstico transparente, orçamento detalhado e relacionamento próximo." },
-  { icon: Clock, title: "Agilidade", desc: "Prazos cumpridos com acompanhamento em tempo real do seu serviço." },
-];
+type OrdemVitrine = "recentes" | "menor" | "maior";
 
+/**
+ * Abre o chat SPRINT quando a home recebe `?sprint=1`.
+ */
+function abrirSprintSePedido() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("sprint") !== "1") return;
+  (window as unknown as { openSprint?: () => void }).openSprint?.();
+}
+
+/**
+ * Texto sem acento, para busca e comparação.
+ */
+function normalizar(valor: string | null | undefined) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Lista valores únicos, em ordem alfabética, ignorando vazios.
+ */
+function opcoesUnicas(valores: Array<string | null | undefined>) {
+  return [...new Set(valores.map((v) => String(v || "").trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, "pt-BR", { numeric: true, sensitivity: "base" }),
+  );
+}
+
+/**
+ * Rótulo da condição para o filtro e para o card.
+ */
+function rotuloCondicao(condicao: string | null | undefined) {
+  const selo = etiquetaCondicao(condicao);
+  if (selo) return selo;
+  const c = String(condicao || "").trim();
+  if (!c) return "";
+  return c.charAt(0).toUpperCase() + c.slice(1);
+}
+
+/**
+ * Preço de cartão usado na ordenação da vitrine.
+ */
+function precoCartao(bike: LojaBike) {
+  return precoVitrine({
+    normal: bike.valor_proposto,
+    promocional: bike.valor_promocional,
+    valorMercado: bike.valor_mercado,
+    descontoPixPct: bike.desconto_pix_pct,
+    divideCartao: bike.divide_cartao,
+    parcelasMax: bike.parcelas_max,
+  }).cartao;
+}
+
+/**
+ * Página inicial: vitrine de bikes e o bloco principal da oficina.
+ */
 function HomePage() {
+  const [busca, setBusca] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [marca, setMarca] = useState("");
+  const [tamanho, setTamanho] = useState("");
+  const [condicao, setCondicao] = useState("");
+  const [ordem, setOrdem] = useState<OrdemVitrine>("recentes");
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+
+  const { data: bikes = [], isLoading, isError } = useQuery({
+    queryKey: ["loja-bikes"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("loja_bikes")
+        .select("*")
+        .order("marca")
+        .order("modelo");
+      if (error) throw error;
+      return (data ?? []) as LojaBike[];
+    },
+  });
+
+  useEffect(() => {
+    abrirSprintSePedido();
+    const timer = window.setTimeout(abrirSprintSePedido, 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const categorias = useMemo(() => opcoesUnicas(bikes.map((b) => b.categoria)), [bikes]);
+  const marcas = useMemo(() => opcoesUnicas(bikes.map((b) => b.marca)), [bikes]);
+  const tamanhos = useMemo(() => opcoesUnicas(bikes.map((b) => b.tamanho)), [bikes]);
+  const condicoes = useMemo(() => opcoesUnicas(bikes.map((b) => b.condicao)), [bikes]);
+
+  const filtrosExtras = [marca, tamanho, condicao].filter(Boolean).length;
+
+  /**
+   * Diz se a bike passa pelos filtros atuais.
+   */
+  function passaFiltro(bike: LojaBike) {
+    const termo = normalizar(busca);
+    if (termo) {
+      const texto = normalizar(`${bike.marca} ${bike.modelo}`);
+      if (!texto.includes(termo)) return false;
+    }
+    if (categoria && bike.categoria !== categoria) return false;
+    if (marca && bike.marca !== marca) return false;
+    if (tamanho && bike.tamanho !== tamanho) return false;
+    if (condicao && bike.condicao !== condicao) return false;
+    return true;
+  }
+
+  const filtradas = useMemo(() => {
+    const lista = bikes.filter(passaFiltro);
+    if (ordem === "menor") {
+      lista.sort((a, b) => precoCartao(a) - precoCartao(b));
+    } else if (ordem === "maior") {
+      lista.sort((a, b) => precoCartao(b) - precoCartao(a));
+    } else {
+      lista.sort((a, b) => (Number(b.ano) || 0) - (Number(a.ano) || 0));
+    }
+    return lista;
+  }, [bikes, busca, categoria, marca, tamanho, condicao, ordem]);
+
+  const visiveis = filtradas.slice(0, LIMITE_VITRINE);
+
+  /**
+   * Zera busca e filtros, e volta a ordenação para mais recentes.
+   */
+  function limparFiltros() {
+    setBusca("");
+    setCategoria("");
+    setMarca("");
+    setTamanho("");
+    setCondicao("");
+    setOrdem("recentes");
+  }
+
+  const filtrosAtivos = [
+    busca ? { chave: "busca" as const, texto: `Busca: ${busca}` } : null,
+    categoria ? { chave: "categoria" as const, texto: categoria } : null,
+    marca ? { chave: "marca" as const, texto: marca } : null,
+    tamanho ? { chave: "tamanho" as const, texto: `Tam ${tamanho}` } : null,
+    condicao ? { chave: "condicao" as const, texto: rotuloCondicao(condicao) } : null,
+  ].filter(Boolean) as Array<{
+    chave: "busca" | "categoria" | "marca" | "tamanho" | "condicao";
+    texto: string;
+  }>;
+
+  /**
+   * Remove um filtro ativo da vitrine.
+   */
+  function removerFiltro(chave: (typeof filtrosAtivos)[number]["chave"]) {
+    if (chave === "busca") setBusca("");
+    if (chave === "categoria") setCategoria("");
+    if (chave === "marca") setMarca("");
+    if (chave === "tamanho") setTamanho("");
+    if (chave === "condicao") setCondicao("");
+  }
+
   return (
     <div>
-      {/* HERO */}
-      <section className="relative isolate overflow-hidden">
+      <div className="container-px mx-auto max-w-7xl">
+        <section className="pt-6 md:pt-8">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            Marketplace BikeTime
+          </span>
+          <h1 className="mt-2.5 font-display text-[clamp(28px,4vw,40px)] font-bold leading-none">
+            Bikes à venda, <span className="text-primary">prontas para pedalar.</span>
+          </h1>
+          <p className="mt-2 max-w-xl text-[15px] text-muted-foreground">
+            Novas, seminovas e usadas, revisadas pela oficina.
+          </p>
+          <div className="mt-4 max-w-xl">
+            <label className="sr-only" htmlFor="busca-home">
+              Buscar bike
+            </label>
+            <input
+              id="busca-home"
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar marca ou modelo"
+              autoComplete="off"
+              className="h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+        </section>
+
+        <div className="sticky top-16 z-20 mt-4 flex flex-wrap items-center gap-3 border-b border-border bg-background/95 py-2 backdrop-blur-md">
+          <div className="flex min-w-0 flex-1 gap-4 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setCategoria("")}
+              className={`shrink-0 border-b-2 pb-2 text-[13px] font-semibold ${
+                categoria === ""
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground"
+              }`}
+            >
+              Todas
+            </button>
+            {categorias.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setCategoria(item)}
+                className={`shrink-0 border-b-2 pb-2 text-[13px] font-semibold ${
+                  categoria === item
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground"
+                }`}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+            <button
+              type="button"
+              aria-expanded={filtrosAbertos}
+              onClick={() => setFiltrosAbertos((aberto) => !aberto)}
+              className={`inline-flex h-[34px] items-center rounded-full border px-3 text-[13px] font-semibold ${
+                filtrosAbertos || filtrosExtras
+                  ? "border-primary/45 text-primary"
+                  : "border-border text-foreground"
+              }`}
+            >
+              Filtros
+              {filtrosExtras > 0 && (
+                <span className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">
+                  {filtrosExtras}
+                </span>
+              )}
+            </button>
+            <label className="sr-only" htmlFor="ordem-home">
+              Ordenar
+            </label>
+            <select
+              id="ordem-home"
+              value={ordem}
+              onChange={(e) => setOrdem(e.target.value as OrdemVitrine)}
+              className="h-[34px] rounded-full border border-border bg-surface px-3 text-[13px] text-muted-foreground"
+            >
+              <option value="recentes">Mais recentes</option>
+              <option value="menor">Menor preço</option>
+              <option value="maior">Maior preço</option>
+            </select>
+          </div>
+        </div>
+
+        {filtrosAbertos && (
+          <section className="grid grid-cols-1 gap-2.5 py-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:items-end">
+            <div>
+              <label htmlFor="marca-home" className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                Marca
+              </label>
+              <select
+                id="marca-home"
+                value={marca}
+                onChange={(e) => setMarca(e.target.value)}
+                className="h-[38px] w-full rounded-xl border border-border bg-surface px-3 text-[13px]"
+              >
+                <option value="">Todas</option>
+                {marcas.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="tamanho-home" className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                Tamanho
+              </label>
+              <select
+                id="tamanho-home"
+                value={tamanho}
+                onChange={(e) => setTamanho(e.target.value)}
+                className="h-[38px] w-full rounded-xl border border-border bg-surface px-3 text-[13px]"
+              >
+                <option value="">Todos</option>
+                {tamanhos.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="condicao-home" className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                Condição
+              </label>
+              <select
+                id="condicao-home"
+                value={condicao}
+                onChange={(e) => setCondicao(e.target.value)}
+                className="h-[38px] w-full rounded-xl border border-border bg-surface px-3 text-[13px]"
+              >
+                <option value="">Todas</option>
+                {condicoes.map((item) => (
+                  <option key={item} value={item}>
+                    {rotuloCondicao(item)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="h-[38px] rounded-full border border-border px-4 text-[13px] font-semibold"
+            >
+              Limpar
+            </button>
+          </section>
+        )}
+
+        {filtrosAtivos.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {filtrosAtivos.map((item) => (
+              <button
+                key={item.chave}
+                type="button"
+                onClick={() => removerFiltro(item.chave)}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                {item.texto} ×
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              Limpar tudo
+            </button>
+          </div>
+        )}
+
+        <p className="my-3 text-[13px] text-muted-foreground">
+          {isLoading
+            ? "Carregando bikes…"
+            : isError
+              ? "Vitrine indisponível"
+              : filtradas.length > LIMITE_VITRINE
+                ? (
+                    <>
+                      <strong className="text-foreground">{visiveis.length}</strong> de{" "}
+                      <strong className="text-foreground">{filtradas.length}</strong> bikes
+                    </>
+                  )
+                : (
+                    <>
+                      <strong className="text-foreground">{filtradas.length}</strong> de{" "}
+                      <strong className="text-foreground">{bikes.length}</strong> bikes
+                    </>
+                  )}
+        </p>
+
+        <section className="grid grid-cols-1 gap-4 pb-5 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+          {isLoading && (
+            <div className="col-span-full rounded-2xl border border-border bg-surface p-7 text-center text-muted-foreground">
+              Carregando a vitrine…
+            </div>
+          )}
+          {isError && (
+            <div className="col-span-full rounded-2xl border border-red-400/35 bg-surface p-7 text-center text-[#f0c9c9]">
+              Não foi possível carregar a vitrine agora. Tente de novo em instantes.
+            </div>
+          )}
+          {!isLoading && !isError && bikes.length === 0 && (
+            <div className="col-span-full rounded-2xl border border-border bg-surface p-7 text-center text-muted-foreground">
+              Nenhuma bike publicada na vitrine agora.
+            </div>
+          )}
+          {!isLoading && !isError && bikes.length > 0 && filtradas.length === 0 && (
+            <div className="col-span-full rounded-2xl border border-border bg-surface p-7 text-center text-muted-foreground">
+              Nenhuma bike com esses filtros.
+            </div>
+          )}
+          {visiveis.map((bike) => (
+            <BikeHomeCard key={bike.id} bike={bike} />
+          ))}
+        </section>
+
+        {filtradas.length > LIMITE_VITRINE && (
+          <div className="flex justify-center pb-10">
+            <Link
+              to="/loja"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-primary/45 px-5 text-sm font-semibold text-primary"
+            >
+              Ver todas no showroom
+            </Link>
+          </div>
+        )}
+      </div>
+
+      <section className="relative isolate mt-2 flex min-h-[72vh] items-center overflow-hidden">
         <div className="absolute inset-0 -z-10">
           <img
             src={heroBike}
@@ -56,195 +444,97 @@ function HomePage() {
           <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/20 to-transparent" />
         </div>
-
-        <div className="container-px mx-auto flex min-h-[92vh] max-w-7xl flex-col justify-center py-24">
-          <div className="max-w-3xl animate-fade-up">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium uppercase tracking-widest text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Oficina premium · Tecnologia esportiva
-            </span>
-            <h1 className="mt-6 font-display text-5xl font-bold leading-[0.95] text-foreground md:text-7xl lg:text-8xl">
-              Alta performance <br />
-              para sua <span className="text-gradient-yellow">bicicleta.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground md:text-xl">
-              Oficina especializada, tecnologia e atendimento profissional para quem leva o
-              ciclismo a sério.
-            </p>
-            <div className="mt-10 flex flex-wrap gap-3">
-              <a
-                href="https://wa.me/5511961680346"
-                target="_blank"
-                rel="noreferrer"
-                className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-[var(--shadow-glow)]"
-              >
-                Falar no WhatsApp
-                <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
-              </a>
-              <button
-                type="button"
-                onClick={() => (window as unknown as { openSprint?: () => void }).openSprint?.()}
-                className="group inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white transition-all hover:scale-[1.03] hover:shadow-[var(--shadow-neon)]"
-                style={{ background: "var(--gradient-neon)" }}
-              >
-                Conversar com SPRINT 🤖
-              </button>
-              <Link
-                to="/servicos"
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/40 px-7 py-3.5 text-sm font-semibold text-foreground backdrop-blur-md transition-colors hover:bg-surface"
-              >
-                Conhecer serviços
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Stats */}
-        <div className="container-px mx-auto max-w-7xl pb-12">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border/60 md:grid-cols-4">
-            {[
-              ["+5.000", "Bikes atendidas"],
-              ["+40", "Pontos de revisão"],
-              ["10 anos", "De experiência"],
-              ["100%", "Satisfação"],
-            ].map(([n, l]) => (
-              <div key={l} className="bg-background/95 p-6 text-center backdrop-blur">
-                <div className="font-display text-3xl font-bold text-primary md:text-4xl">{n}</div>
-                <div className="mt-1 text-xs uppercase tracking-widest text-muted-foreground">{l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* SERVIÇOS */}
-      <section className="container-px mx-auto max-w-7xl py-24 md:py-32">
-        <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <span className="text-xs font-semibold uppercase tracking-widest text-primary">
-              / Serviços
-            </span>
-            <h2 className="mt-3 font-display text-4xl font-bold md:text-5xl">
-              Precisão em cada componente.
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              Soluções completas para sua bicicleta — da manutenção preventiva à customização
-              avançada.
-            </p>
-          </div>
-          <Link
-            to="/servicos"
-            className="group inline-flex items-center gap-2 text-sm font-semibold text-primary"
-          >
-            Ver todos
-            <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
-          </Link>
-        </div>
-
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((s) => (
-            <article
-              key={s.title}
-              className="hover-lift group relative overflow-hidden rounded-2xl border border-border bg-surface/60 p-7 backdrop-blur"
+        <div className="container-px mx-auto w-full max-w-7xl py-16 md:py-20">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium uppercase tracking-widest text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            Oficina premium · Tecnologia esportiva
+          </span>
+          <h2 className="mt-6 max-w-[14ch] font-display text-5xl font-bold leading-[0.95] md:text-7xl lg:text-8xl">
+            Alta performance <br />
+            para sua <span className="text-gradient-yellow">bicicleta.</span>
+          </h2>
+          <p className="mt-6 max-w-xl text-lg text-muted-foreground md:text-xl">
+            Oficina especializada, tecnologia e atendimento profissional para quem leva o
+            ciclismo a sério.
+          </p>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <a
+              href="https://wa.me/5511961680346"
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-[var(--shadow-glow)]"
             >
-              <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                <s.icon size={22} />
-              </div>
-              <h3 className="font-display text-xl font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.desc}</p>
-              <a
-                href="https://wa.me/5511961680346"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
-              >
-                Solicitar <ArrowRight size={14} />
-              </a>
-              <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-primary/5 blur-2xl transition-all group-hover:bg-primary/10" />
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* DIFERENCIAIS - split */}
-      <section className="border-y border-border bg-surface/40">
-        <div className="container-px mx-auto grid max-w-7xl gap-12 py-24 lg:grid-cols-2 lg:py-32">
-          <div className="relative">
-            <img
-              src={workshop}
-              alt="Oficina BikeTime"
-              loading="lazy"
-              width={1280}
-              height={896}
-              className="aspect-[4/5] w-full rounded-2xl object-cover"
-            />
-            <div className="absolute -bottom-6 -right-6 hidden rounded-2xl border border-border bg-background p-5 shadow-[var(--shadow-card)] md:block">
-              <div className="font-display text-3xl font-bold text-primary">10+</div>
-              <div className="text-xs uppercase tracking-widest text-muted-foreground">Anos de oficina</div>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center">
-            <span className="text-xs font-semibold uppercase tracking-widest text-primary">
-              / Diferenciais
-            </span>
-            <h2 className="mt-3 font-display text-4xl font-bold md:text-5xl">
-              Performance é detalhe. <br /> Detalhe é tudo.
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              Cada bike que entra na BikeTime passa por um padrão técnico rigoroso. Nada sai
-              daqui sem precisão milimétrica.
-            </p>
-
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
-              {differentials.map((d) => (
-                <div key={d.title} className="rounded-xl border border-border bg-background/60 p-5">
-                  <d.icon size={20} className="text-primary" />
-                  <h3 className="mt-3 font-semibold">{d.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{d.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-      {/* DEPOIMENTOS */}
-      <TestimonialsCarousel />
-
-      {/* CTA Final */}
-      <section className="container-px mx-auto max-w-7xl pb-24 md:pb-32">
-        <div className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-surface via-surface-elevated to-surface p-10 md:p-16">
-          <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/20 blur-3xl" />
-          <div className="relative grid gap-8 lg:grid-cols-[1.5fr_1fr] lg:items-center">
-            <div>
-              <h2 className="font-display text-3xl font-bold leading-tight md:text-5xl">
-                Sua bike merece o melhor. <br />
-                <span className="text-gradient-yellow">Vamos conversar.</span>
-              </h2>
-              <p className="mt-4 max-w-xl text-muted-foreground">
-                Agende um diagnóstico ou solicite seu orçamento. Atendimento direto pelo WhatsApp.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3">
-              {["Diagnóstico transparente", "Orçamento sem surpresas", "Garantia em todos os serviços"].map((t) => (
-                <div key={t} className="flex items-center gap-2 text-sm">
-                  <CheckCircle2 size={18} className="text-primary" /> {t}
-                </div>
-              ))}
-              <a
-                href="https://wa.me/5511961680346"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-all hover:scale-105 hover:shadow-[var(--shadow-glow)]"
-              >
-                Falar no WhatsApp <ArrowRight size={16} />
-              </a>
-            </div>
+              Falar no WhatsApp
+              <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+            </a>
+            <button
+              type="button"
+              onClick={() => (window as unknown as { openSprint?: () => void }).openSprint?.()}
+              className="inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white transition-all hover:scale-[1.03] hover:shadow-[var(--shadow-neon)]"
+              style={{ background: "var(--gradient-neon)" }}
+            >
+              Conversar com SPRINT 🤖
+            </button>
+            <Link
+              to="/servicos"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/40 px-7 py-3.5 text-sm font-semibold text-foreground backdrop-blur-md transition-colors hover:bg-surface"
+            >
+              Conhecer serviços
+            </Link>
           </div>
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * Card da vitrine da home. O clique abre a bike no showroom.
+ */
+function BikeHomeCard({ bike }: { bike: LojaBike }) {
+  const nome = `${bike.marca || ""} ${bike.modelo || ""}`.trim();
+  const selo = etiquetaCondicao(bike.condicao);
+  const meta = [
+    bike.ano,
+    bike.tamanho && `Tam ${bike.tamanho}`,
+    rotuloCondicao(bike.condicao),
+    bike.categoria,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <Link
+      to="/loja/$id"
+      params={{ id: bike.id }}
+      className="overflow-hidden rounded-[18px] border border-border bg-surface/70 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-primary/35"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden bg-secondary/40">
+        {bike.foto_completa ? (
+          <img src={bike.foto_completa} alt={nome} className="h-full w-full object-cover" loading="lazy" />
+        ) : (
+          <div className="grid h-full place-items-center text-[13px] text-muted-foreground">Sem foto</div>
+        )}
+        {selo && (
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-md bg-primary px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
+            {selo}
+          </span>
+        )}
+      </div>
+      <div className="px-4 pb-4 pt-4">
+        <h2 className="font-display text-xl font-semibold leading-tight">{nome}</h2>
+        <p className="mt-1.5 text-xs text-muted-foreground">{meta}</p>
+        <div className="mt-3.5">
+          <PrecoShowroom
+            normal={bike.valor_proposto}
+            promocional={bike.valor_promocional}
+            valorMercado={bike.valor_mercado}
+            descontoPixPct={bike.desconto_pix_pct}
+            divideCartao={bike.divide_cartao}
+            parcelasMax={bike.parcelas_max}
+          />
+        </div>
+      </div>
+    </Link>
   );
 }

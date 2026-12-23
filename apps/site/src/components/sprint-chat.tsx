@@ -18,6 +18,7 @@ export function SprintChat() {
   const [messages, setMessages] = useState<Msg[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  /** ID da conversation da OpenAI (`conv_...`), mantido no campo histórico `threadId`. */
   const [threadId, setThreadId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const chat = useServerFn(chatWithSprint);
