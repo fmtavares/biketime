@@ -5,6 +5,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { urlWhatsappOficina } from "@/lib/contato";
 
 export const Route = createFileRoute("/eventos")({
   head: () => ({
@@ -107,7 +108,7 @@ function EventosPage() {
                 <Instagram size={16} /> @bike.time
               </a>
               <a
-                href="https://wa.me/5511961680346"
+                href={urlWhatsappOficina()}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center justify-center rounded-full border border-border px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"

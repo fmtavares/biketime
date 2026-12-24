@@ -1,5 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MessageCircle, Phone, MapPin, Mail, Instagram, Clock } from "lucide-react";
+import {
+  TELEFONE_OFICINA_EXIBICAO,
+  TELEFONE_VENDAS_EXIBICAO,
+  urlTelefoneOficina,
+  urlTelefoneVendas,
+  urlWhatsappOficina,
+} from "@/lib/contato";
 
 export const Route = createFileRoute("/contato")({
   head: () => ({
@@ -13,10 +20,15 @@ export const Route = createFileRoute("/contato")({
   component: ContatoPage,
 });
 
+/**
+ * Página de contato.
+ * Mostra o WhatsApp e o telefone da oficina/loja, e o telefone exclusivo de vendas.
+ */
 function ContatoPage() {
   const channels = [
-    { icon: MessageCircle, t: "WhatsApp", d: "Resposta em minutos", v: "Conversar agora", href: "https://wa.me/5511961680346", primary: true },
-    { icon: Phone, t: "Telefone", d: "Seg–Sex · 9h–18h", v: "11 96168-0346", href: "tel:+5511961680346" },
+    { icon: MessageCircle, t: "WhatsApp", d: "Oficina e loja · resposta em minutos", v: "Conversar agora", href: urlWhatsappOficina(), primary: true },
+    { icon: Phone, t: "Oficina/Loja", d: "Seg–Sex · 9h–18h", v: TELEFONE_OFICINA_EXIBICAO, href: urlTelefoneOficina() },
+    { icon: Phone, t: "Vendas", d: "Telefone exclusivo para vendas", v: TELEFONE_VENDAS_EXIBICAO, href: urlTelefoneVendas() },
     { icon: Mail, t: "Email", d: "Resposta em até 24h", v: "contato@biketime.com.br", href: "mailto:contato@biketime.com.br" },
     { icon: Instagram, t: "Instagram", d: "Bastidores e novidades", v: "@bike.time", href: "https://instagram.com" },
   ];
@@ -29,7 +41,7 @@ function ContatoPage() {
           Vamos <span className="text-gradient-yellow">conversar.</span>
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-muted-foreground">
-          Escolha o canal de sua preferência. Nossa equipe está pronta para atender.
+          Escolha o canal de sua preferência. Oficina e loja usam um telefone; vendas usa outro.
         </p>
 
         <div className="mt-12 grid gap-4 md:grid-cols-2">

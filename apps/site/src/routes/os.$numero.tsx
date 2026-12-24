@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MessageCircle, ShieldAlert } from "lucide-react";
+import { urlWhatsappOficina } from "@/lib/contato";
 
-const WA = "https://wa.me/5511961680346";
+const WA = urlWhatsappOficina();
 
 export const Route = createFileRoute("/os/$numero")({
   head: ({ params }) => ({

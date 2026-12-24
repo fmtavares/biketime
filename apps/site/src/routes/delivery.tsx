@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Truck, Clock, Shield, MapPin, ArrowRight } from "lucide-react";
+import { urlWhatsappOficina } from "@/lib/contato";
 
 export const Route = createFileRoute("/delivery")({
   head: () => ({
@@ -62,7 +63,7 @@ function DeliveryPage() {
 
         <div className="mt-12 flex justify-center">
           <a
-            href="https://wa.me/5511961680346"
+            href={urlWhatsappOficina()}
             target="_blank" rel="noreferrer"
             className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground transition-all hover:scale-105 hover:shadow-[var(--shadow-glow)]"
           >

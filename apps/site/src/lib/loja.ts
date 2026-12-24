@@ -1,9 +1,8 @@
 import type { Tables } from "@/integrations/supabase/types";
+import { urlWhatsappVendas } from "@/lib/contato";
 
 export type LojaBike = Tables<"loja_bikes">;
 export type LojaProduto = Tables<"loja_produtos">;
-
-const WA_NUMBER = "5511961680346";
 
 /** Formata preço em BRL. */
 export function fmtPreco(n: number | null | undefined) {
@@ -101,7 +100,7 @@ export function textoPrecoVitrine(preco: PrecoVitrine) {
   return fmtPreco(preco.cartao);
 }
 
-/** Monta URL de WhatsApp com interesse na bike do showroom. */
+/** Monta URL de WhatsApp de vendas com interesse na bike do showroom. */
 export function whatsappInteresse(
   bike: Pick<
     LojaBike,
@@ -123,10 +122,10 @@ export function whatsappInteresse(
     }),
   );
   const text = `Olá! Tenho interesse na bike: ${nome} — ${preco} (showroom BikeTime)`;
-  return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
+  return urlWhatsappVendas(text);
 }
 
-/** Monta URL de WhatsApp com interesse em produto/acessório do showroom. */
+/** Monta URL de WhatsApp de vendas com interesse em produto/acessório do showroom. */
 export function whatsappInteresseProduto(
   produto: Pick<
     LojaProduto,
@@ -151,7 +150,7 @@ export function whatsappInteresseProduto(
   );
   const tam = tamanho?.trim() ? ` · Tam. ${tamanho.trim()}` : "";
   const text = `Olá! Tenho interesse no produto: ${nome}${tam} — ${preco} (showroom BikeTime)`;
-  return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
+  return urlWhatsappVendas(text);
 }
 
 /** Primeira foto do array de fotos do produto. */

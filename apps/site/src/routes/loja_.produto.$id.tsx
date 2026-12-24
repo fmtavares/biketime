@@ -81,7 +81,7 @@ export const Route = createFileRoute("/loja_/produto/$id")({
 
 /**
  * Detalhe de um produto do showroom.
- * O botão principal adiciona ao carrinho; o WhatsApp fica como contato.
+ * O botão principal adiciona ao carrinho; o WhatsApp de vendas fica como contato.
  * Se houver variantes, o tamanho é obrigatório antes de adicionar.
  */
 function LojaProdutoDetalhePage() {
@@ -262,7 +262,7 @@ function LojaProdutoDetalhePage() {
               ].join(" ")}
             >
               <MessageCircle size={18} />
-              WhatsApp
+              WhatsApp vendas
             </a>
             <CompartilharShowroom
               title={`${nome} · Showroom BikeTime`}

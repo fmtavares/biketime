@@ -51,7 +51,7 @@ export const Route = createFileRoute("/loja_/$id")({
 });
 
 /**
- * Detalhe de uma bike do showroom + CTA WhatsApp e compartilhar.
+ * Detalhe de uma bike do showroom + CTA WhatsApp de vendas e compartilhar.
  */
 function LojaDetalhePage() {
   const { bike } = Route.useLoaderData();
@@ -175,7 +175,7 @@ function LojaDetalhePage() {
               className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-semibold transition hover:bg-secondary"
             >
               <MessageCircle size={18} />
-              WhatsApp
+              WhatsApp vendas
             </a>
             <CompartilharShowroom
               title={`${nome} · Showroom BikeTime`}

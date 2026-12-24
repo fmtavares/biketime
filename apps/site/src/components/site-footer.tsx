@@ -1,13 +1,19 @@
 import { Instagram, MapPin, MessageCircle, Phone } from "lucide-react";
+import {
+  TELEFONE_OFICINA_EXIBICAO,
+  TELEFONE_VENDAS_EXIBICAO,
+  urlTelefoneOficina,
+  urlTelefoneVendas,
+  urlWhatsappOficina,
+} from "@/lib/contato";
 
-const WA_URL = "https://wa.me/5511961680346";
 const IG_URL = "https://instagram.com/bike.time";
-const TEL_URL = "tel:+5511961680346";
 const MAPS_URL =
   "https://www.google.com/maps/search/?api=1&query=Bike+Time+Perdizes";
 
 /**
  * Rodapé mínimo: só contato útil, centralizado.
+ * Separa o telefone da oficina/loja do telefone de vendas.
  * Sem logo (já no header sticky), sem navegação e sem copyright.
  */
 export function SiteFooter() {
@@ -17,16 +23,25 @@ export function SiteFooter() {
         <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <li>
             <a
-              href={TEL_URL}
+              href={urlTelefoneOficina()}
               className="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
             >
               <Phone size={12} className="shrink-0 text-primary" />
-              11 96168-0346
+              Oficina/Loja · {TELEFONE_OFICINA_EXIBICAO}
             </a>
           </li>
           <li>
             <a
-              href={WA_URL}
+              href={urlTelefoneVendas()}
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+            >
+              <Phone size={12} className="shrink-0 text-primary" />
+              Vendas · {TELEFONE_VENDAS_EXIBICAO}
+            </a>
+          </li>
+          <li>
+            <a
+              href={urlWhatsappOficina()}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 transition-colors hover:text-primary"

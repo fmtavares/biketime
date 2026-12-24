@@ -7,8 +7,9 @@ import {
   resolveBikeQr,
   type BikeQrResolve,
 } from "@/lib/bike-qr.functions";
+import { urlWhatsappOficina } from "@/lib/contato";
 
-const WA = "https://wa.me/5511961680346";
+const WA = urlWhatsappOficina();
 
 export const Route = createFileRoute("/b/$codigo")({
   head: ({ params }) => ({

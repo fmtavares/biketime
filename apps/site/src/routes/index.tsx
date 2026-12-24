@@ -10,6 +10,7 @@ import {
   precoVitrine,
   type LojaBike,
 } from "@/lib/loja";
+import { urlWhatsappOficina } from "@/lib/contato";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -459,7 +460,7 @@ function HomePage() {
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <a
-              href="https://wa.me/5511961680346"
+              href={urlWhatsappOficina()}
               target="_blank"
               rel="noreferrer"
               className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-[var(--shadow-glow)]"

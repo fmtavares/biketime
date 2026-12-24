@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   Wrench, Activity, Shield, Sparkles, Cog, Droplets, Settings2, Briefcase, ArrowRight,
 } from "lucide-react";
+import { urlWhatsappOficina } from "@/lib/contato";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({
@@ -63,7 +64,7 @@ function ServicosPage() {
                     ))}
                   </ul>
                   <a
-                    href="https://wa.me/5511961680346"
+                    href={urlWhatsappOficina()}
                     target="_blank" rel="noreferrer"
                     className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
                   >
