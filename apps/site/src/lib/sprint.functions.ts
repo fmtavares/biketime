@@ -439,7 +439,8 @@ function mapearBikeConsulta(bike: LojaBike): BikeConsulta {
 }
 
 /**
- * Consulta a view pública `loja_bikes`: só bikes visíveis e em estoque.
+ * Consulta a view pública `loja_bikes`, só as bikes em estoque.
+ * Bikes vendidas ficam no showroom para encomenda, mas o SPRINT não as oferece como estoque.
  * Lê a base inteira e filtra por texto livre, categoria, marca, tamanho e condição.
  */
 async function consultarBikes(filtros: ConsultaBikesArgs): Promise<{
@@ -458,8 +459,9 @@ async function consultarBikes(filtros: ConsultaBikesArgs): Promise<{
   const { data, error } = await supabaseAdmin
     .from("loja_bikes")
     .select(
-      "id, marca, modelo, ano, tamanho, cor, categoria, condicao, valor_proposto, valor_promocional, valor_mercado, desconto_pix_pct, divide_cartao, parcelas_max",
+      "id, marca, modelo, ano, tamanho, cor, categoria, condicao, valor_proposto, valor_promocional, valor_mercado, desconto_pix_pct, divide_cartao, parcelas_max, status",
     )
+    .eq("status", "em_estoque")
     .order("marca")
     .order("modelo");
 

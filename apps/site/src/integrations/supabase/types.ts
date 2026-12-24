@@ -450,6 +450,7 @@ export type Database = {
           divide_cartao: boolean | null
           parcelas_max: number | null
           desconto_pix_pct: number | null
+          status: Database["public"]["Enums"]["bike_estoque_status"] | null
         }
         Relationships: []
       }
@@ -470,6 +471,7 @@ export type Database = {
           divide_cartao: boolean | null
           parcelas_max: number | null
           desconto_pix_pct: number | null
+          estoque_atual: number | null
         }
         Relationships: []
       }

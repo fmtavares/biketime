@@ -100,6 +100,28 @@ export function textoPrecoVitrine(preco: PrecoVitrine) {
   return fmtPreco(preco.cartao);
 }
 
+/**
+ * Diz se a bike ainda pode ser comprada no showroom.
+ * Vendida ou fora de estoque passa a oferecer encomenda.
+ */
+export function bikeDisponivel(bike: Pick<LojaBike, "status">) {
+  return !bike.status || bike.status === "em_estoque";
+}
+
+/**
+ * Diz se o produto publicado ainda tem estoque para compra imediata.
+ * Estoque zero ou negativo oferece encomenda.
+ */
+export function produtoDisponivel(produto: Pick<LojaProduto, "estoque_atual">) {
+  if (produto.estoque_atual == null) return true;
+  return Number(produto.estoque_atual) > 0;
+}
+
+/** Texto curto do selo quando o item não está disponível para compra. */
+export function rotuloIndisponivelBike(bike: Pick<LojaBike, "status">) {
+  return bike.status === "vendida" ? "Vendida" : "Indisponível";
+}
+
 /** Monta URL de WhatsApp de vendas com interesse na bike do showroom. */
 export function whatsappInteresse(
   bike: Pick<
@@ -122,6 +144,35 @@ export function whatsappInteresse(
     }),
   );
   const text = `Olá! Tenho interesse na bike: ${nome} — ${preco} (showroom BikeTime)`;
+  return urlWhatsappVendas(text);
+}
+
+/**
+ * Monta o WhatsApp de vendas para encomendar ou negociar uma bike indisponível.
+ */
+export function whatsappEncomendaBike(
+  bike: Pick<
+    LojaBike,
+    | "marca"
+    | "modelo"
+    | "valor_proposto"
+    | "valor_promocional"
+    | "valor_mercado"
+    | "desconto_pix_pct"
+    | "status"
+  >,
+) {
+  const nome = `${bike.marca} ${bike.modelo}`.trim();
+  const preco = textoPrecoVitrine(
+    precoVitrine({
+      normal: bike.valor_proposto,
+      promocional: bike.valor_promocional,
+      valorMercado: bike.valor_mercado,
+      descontoPixPct: bike.desconto_pix_pct,
+    }),
+  );
+  const motivo = bike.status === "vendida" ? "vendida" : "indisponível";
+  const text = `Olá! Tenho interesse em encomendar e negociar a bike: ${nome} — ${preco}. Ela aparece como ${motivo} no showroom BikeTime.`;
   return urlWhatsappVendas(text);
 }
 
@@ -150,6 +201,36 @@ export function whatsappInteresseProduto(
   );
   const tam = tamanho?.trim() ? ` · Tam. ${tamanho.trim()}` : "";
   const text = `Olá! Tenho interesse no produto: ${nome}${tam} — ${preco} (showroom BikeTime)`;
+  return urlWhatsappVendas(text);
+}
+
+/**
+ * Monta o WhatsApp de vendas para encomendar ou negociar um produto sem estoque.
+ */
+export function whatsappEncomendaProduto(
+  produto: Pick<
+    LojaProduto,
+    | "nome"
+    | "marca"
+    | "modelo"
+    | "preco_venda"
+    | "valor_promocional"
+    | "valor_mercado"
+    | "desconto_pix_pct"
+  >,
+  tamanho?: string | null,
+) {
+  const nome = [produto.marca, produto.nome || produto.modelo].filter(Boolean).join(" ").trim();
+  const preco = textoPrecoVitrine(
+    precoVitrine({
+      normal: produto.preco_venda,
+      promocional: produto.valor_promocional,
+      valorMercado: produto.valor_mercado,
+      descontoPixPct: produto.desconto_pix_pct,
+    }),
+  );
+  const tam = tamanho?.trim() ? ` · Tam. ${tamanho.trim()}` : "";
+  const text = `Olá! Tenho interesse em encomendar e negociar o produto: ${nome}${tam} — ${preco}. Ele está sem estoque no showroom BikeTime.`;
   return urlWhatsappVendas(text);
 }
 

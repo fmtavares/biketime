@@ -128,10 +128,13 @@ async function cotar(itens: ItemEntrada[], codigo?: string) {
       if (!item.bikeEstoqueId) return { ok: false as const, error: "Bike inválida no carrinho." };
       const { data } = await db
         .from("loja_bikes")
-        .select("id, marca, modelo, valor_proposto, valor_promocional, tamanho")
+        .select("id, marca, modelo, valor_proposto, valor_promocional, tamanho, status")
         .eq("id", item.bikeEstoqueId)
         .maybeSingle();
       if (!data) return { ok: false as const, error: "Uma bike do carrinho saiu do showroom." };
+      if (data.status && data.status !== "em_estoque") {
+        return { ok: false as const, error: "Uma bike do carrinho não está mais disponível. Solicite a encomenda pelo showroom." };
+      }
       precificados.push({
         tipo: "bike",
         bike_estoque_id: data.id,
@@ -151,21 +154,27 @@ async function cotar(itens: ItemEntrada[], codigo?: string) {
     if (!item.produtoId) return { ok: false as const, error: "Produto inválido no carrinho." };
     const { data } = await db
       .from("loja_produtos")
-      .select("id, nome, preco_venda, valor_promocional")
+      .select("id, nome, preco_venda, valor_promocional, estoque_atual")
       .eq("id", item.produtoId)
       .maybeSingle();
     if (!data) return { ok: false as const, error: "Um produto do carrinho saiu do showroom." };
+    if ((Number(data.estoque_atual) || 0) <= 0) {
+      return { ok: false as const, error: "Um produto do carrinho está sem estoque. Solicite a encomenda pelo showroom." };
+    }
 
     let tamanho: string | null = null;
     let varianteId: string | null = null;
     if (item.varianteId) {
       const { data: variante } = await db
         .from("produto_variantes")
-        .select("id, tamanho, produto_id, ativo")
+        .select("id, tamanho, produto_id, ativo, estoque")
         .eq("id", item.varianteId)
         .maybeSingle();
       if (!variante || variante.produto_id !== data.id || !variante.ativo) {
         return { ok: false as const, error: "Escolha um tamanho válido." };
+      }
+      if ((Number(variante.estoque) || 0) < item.quantidade) {
+        return { ok: false as const, error: "Um tamanho do carrinho está sem estoque. Solicite a encomenda pelo showroom." };
       }
       tamanho = variante.tamanho;
       varianteId = variante.id;

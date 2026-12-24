@@ -5,10 +5,13 @@ import { toast } from "sonner";
 import { chaveProduto, useCarrinho } from "@/lib/carrinho";
 import { supabase } from "@/integrations/supabase/client";
 import { PrecoShowroom } from "@/components/preco-showroom";
+import { SeloShowroom } from "@/components/selo-showroom";
 import { CompartilharShowroom } from "@/components/compartilhar-showroom";
 import {
   fotoProduto,
   whatsappInteresseProduto,
+  whatsappEncomendaProduto,
+  produtoDisponivel,
   precoVitrine,
   tituloCompartilharProduto,
   descricaoCompartilharProduto,
@@ -82,6 +85,7 @@ export const Route = createFileRoute("/loja_/produto/$id")({
 /**
  * Detalhe de um produto do showroom.
  * O botão principal adiciona ao carrinho; o WhatsApp de vendas fica como contato.
+ * Sem estoque, o cliente solicita encomenda em vez de comprar.
  * Se houver variantes, o tamanho é obrigatório antes de adicionar.
  */
 function LojaProdutoDetalhePage() {
@@ -112,10 +116,13 @@ function LojaProdutoDetalhePage() {
   }
 
   const foto = fotoProduto(produto);
+  const disponivel = produtoDisponivel(produto) && (!temVariantes || disponiveis.length > 0);
   const tamanhoEfetivo = tamanho || (disponiveis.length === 1 ? disponiveis[0].tamanho : "");
-  const wa = whatsappInteresseProduto(produto, temVariantes ? tamanhoEfetivo || null : null);
+  const wa = disponivel
+    ? whatsappInteresseProduto(produto, temVariantes ? tamanhoEfetivo || null : null)
+    : whatsappEncomendaProduto(produto, temVariantes ? tamanhoEfetivo || null : null);
   const nome = tituloCompartilharProduto(produto);
-  const precisaTamanho = temVariantes && !tamanhoEfetivo;
+  const precisaTamanho = disponivel && temVariantes && !tamanhoEfetivo;
 
   return (
     <div className="container-px mx-auto max-w-7xl py-12 md:py-20">
@@ -129,6 +136,11 @@ function LojaProdutoDetalhePage() {
       <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:items-start">
         <div className="overflow-hidden rounded-2xl border border-border bg-surface/60">
           <div className="relative aspect-[4/3] bg-secondary/40">
+            {!disponivel && (
+              <SeloShowroom className="absolute left-3 top-3 z-10 uppercase">
+                Esgotado
+              </SeloShowroom>
+            )}
             {foto ? (
               <img
                 src={foto}
@@ -197,7 +209,7 @@ function LojaProdutoDetalhePage() {
               </div>
               {disponiveis.length === 0 && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Tamanhos esgotados no momento — fale conosco pelo WhatsApp.
+                  Tamanhos esgotados no momento — solicite a encomenda para a loja negociar com você.
                 </p>
               )}
             </div>
@@ -216,54 +228,68 @@ function LojaProdutoDetalhePage() {
           )}
 
           <div className="mt-10 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={precisaTamanho}
-              onClick={() => {
-                if (!produto || precisaTamanho) return;
-                const variante = variantes.find((v) => v.tamanho === tamanhoEfetivo);
-                adicionar({
-                  chave: chaveProduto(produto.id, variante?.id),
-                  tipo: "produto",
-                  produtoId: produto.id,
-                  varianteId: variante?.id ?? null,
-                  nome: produto.nome,
-                  tamanho: tamanhoEfetivo || null,
-                  quantidade: 1,
-                  preco: precoVitrine({
-                    normal: produto.preco_venda,
-                    promocional: produto.valor_promocional,
-                    valorMercado: produto.valor_mercado,
-                  }).cartao,
-                  foto,
-                });
-                toast.success("Produto adicionado ao carrinho");
-                navigate({ to: "/loja/carrinho" });
-              }}
-              className={[
-                "inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition",
-                precisaTamanho ? "cursor-not-allowed opacity-60" : "hover:opacity-90",
-              ].join(" ")}
-            >
-              <ShoppingBag size={18} />
-              {precisaTamanho ? "Escolha o tamanho" : "Adicionar ao carrinho"}
-            </button>
-            <a
-              href={precisaTamanho ? undefined : wa}
-              onClick={(e) => {
-                if (precisaTamanho) e.preventDefault();
-              }}
-              target="_blank"
-              rel="noreferrer"
-              aria-disabled={precisaTamanho}
-              className={[
-                "inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-semibold transition",
-                precisaTamanho ? "cursor-not-allowed opacity-60" : "hover:bg-secondary",
-              ].join(" ")}
-            >
-              <MessageCircle size={18} />
-              WhatsApp vendas
-            </a>
+            {disponivel ? (
+              <button
+                type="button"
+                disabled={precisaTamanho}
+                onClick={() => {
+                  if (!produto || precisaTamanho) return;
+                  const variante = variantes.find((v) => v.tamanho === tamanhoEfetivo);
+                  adicionar({
+                    chave: chaveProduto(produto.id, variante?.id),
+                    tipo: "produto",
+                    produtoId: produto.id,
+                    varianteId: variante?.id ?? null,
+                    nome: produto.nome,
+                    tamanho: tamanhoEfetivo || null,
+                    quantidade: 1,
+                    preco: precoVitrine({
+                      normal: produto.preco_venda,
+                      promocional: produto.valor_promocional,
+                      valorMercado: produto.valor_mercado,
+                    }).cartao,
+                    foto,
+                  });
+                  toast.success("Produto adicionado ao carrinho");
+                  navigate({ to: "/loja/carrinho" });
+                }}
+                className={[
+                  "inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition",
+                  precisaTamanho ? "cursor-not-allowed opacity-60" : "hover:opacity-90",
+                ].join(" ")}
+              >
+                <ShoppingBag size={18} />
+                {precisaTamanho ? "Escolha o tamanho" : "Adicionar ao carrinho"}
+              </button>
+            ) : (
+              <a
+                href={wa}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+              >
+                <MessageCircle size={18} />
+                Solicitar encomenda
+              </a>
+            )}
+            {disponivel && (
+              <a
+                href={precisaTamanho ? undefined : wa}
+                onClick={(e) => {
+                  if (precisaTamanho) e.preventDefault();
+                }}
+                target="_blank"
+                rel="noreferrer"
+                aria-disabled={precisaTamanho}
+                className={[
+                  "inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-semibold transition",
+                  precisaTamanho ? "cursor-not-allowed opacity-60" : "hover:bg-secondary",
+                ].join(" ")}
+              >
+                <MessageCircle size={18} />
+                WhatsApp vendas
+              </a>
+            )}
             <CompartilharShowroom
               title={`${nome} · Showroom BikeTime`}
               text={textoCompartilharProduto(produto)}
@@ -271,7 +297,9 @@ function LojaProdutoDetalhePage() {
             />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            O pagamento é somente no Pix. A loja confirma a disponibilidade e a retirada.
+            {disponivel
+              ? "O pagamento é somente no Pix. A loja confirma a disponibilidade e a retirada."
+              : "Este produto está sem estoque. Solicite a encomenda para a loja negociar com você."}
           </p>
         </div>
       </div>

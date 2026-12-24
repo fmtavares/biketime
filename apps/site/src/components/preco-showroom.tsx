@@ -1,3 +1,4 @@
+import { SeloShowroom } from "@/components/selo-showroom";
 import { fmtPreco, precoVitrine } from "@/lib/loja";
 
 type PrecoShowroomProps = {
@@ -57,9 +58,7 @@ export function PrecoShowroom({
             {fmtPreco(preco.riscado)}
           </span>
           {preco.descontoPct != null && (
-            <span className="inline-flex items-center rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold tracking-wide text-primary-foreground">
-              -{preco.descontoPct}% OFF
-            </span>
+            <SeloShowroom>-{preco.descontoPct}% OFF</SeloShowroom>
           )}
         </div>
       )}

@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import heroBike from "@/assets/hero-bike.jpg";
 import { PrecoShowroom } from "@/components/preco-showroom";
+import { SeloShowroom } from "@/components/selo-showroom";
 import { supabase } from "@/integrations/supabase/client";
 import {
   etiquetaCondicao,
   precoVitrine,
+  bikeDisponivel,
+  rotuloIndisponivelBike,
   type LojaBike,
 } from "@/lib/loja";
 import { urlWhatsappOficina } from "@/lib/contato";
@@ -495,6 +498,7 @@ function HomePage() {
 function BikeHomeCard({ bike }: { bike: LojaBike }) {
   const nome = `${bike.marca || ""} ${bike.modelo || ""}`.trim();
   const selo = etiquetaCondicao(bike.condicao);
+  const disponivel = bikeDisponivel(bike);
   const meta = [
     bike.ano,
     bike.tamanho && `Tam ${bike.tamanho}`,
@@ -521,6 +525,11 @@ function BikeHomeCard({ bike }: { bike: LojaBike }) {
             {selo}
           </span>
         )}
+        {!disponivel && (
+          <SeloShowroom className="absolute left-3 top-3 uppercase">
+            {rotuloIndisponivelBike(bike)}
+          </SeloShowroom>
+        )}
       </div>
       <div className="px-4 pb-4 pt-4">
         <h2 className="font-display text-xl font-semibold leading-tight">{nome}</h2>
@@ -535,6 +544,9 @@ function BikeHomeCard({ bike }: { bike: LojaBike }) {
             parcelasMax={bike.parcelas_max}
           />
         </div>
+        {!disponivel && (
+          <p className="mt-3 text-xs font-semibold text-primary">Solicitar encomenda</p>
+        )}
       </div>
     </Link>
   );

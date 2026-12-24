@@ -4,9 +4,13 @@ import { useMemo, useRef, useState } from "react";
 import { Bike, ChevronLeft, ChevronRight, Package } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrecoShowroom } from "@/components/preco-showroom";
+import { SeloShowroom } from "@/components/selo-showroom";
 import {
   fotoProduto,
   etiquetaCondicao,
+  bikeDisponivel,
+  produtoDisponivel,
+  rotuloIndisponivelBike,
   type LojaBike,
   type LojaProduto,
 } from "@/lib/loja";
@@ -422,6 +426,7 @@ function EtiquetaCondicao({ condicao }: { condicao: string | null | undefined })
 /** Card do showroom com foto, nome e preço da bike. */
 function BikeCard({ bike }: { bike: LojaBike }) {
   const nome = `${bike.marca} ${bike.modelo}`;
+  const disponivel = bikeDisponivel(bike);
   return (
     <Link
       to="/loja/$id"
@@ -430,6 +435,11 @@ function BikeCard({ bike }: { bike: LojaBike }) {
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-secondary/40">
         <EtiquetaCondicao condicao={bike.condicao} />
+        {!disponivel && (
+          <SeloShowroom className="absolute left-3 top-3 z-10 uppercase">
+            {rotuloIndisponivelBike(bike)}
+          </SeloShowroom>
+        )}
         {bike.foto_completa ? (
           <img
             src={bike.foto_completa}
@@ -463,6 +473,9 @@ function BikeCard({ bike }: { bike: LojaBike }) {
             size="card"
           />
         </div>
+        {!disponivel && (
+          <p className="mt-3 text-xs font-semibold text-primary">Solicitar encomenda</p>
+        )}
       </div>
     </Link>
   );
@@ -472,6 +485,7 @@ function BikeCard({ bike }: { bike: LojaBike }) {
 function ProdutoCard({ produto }: { produto: LojaProduto }) {
   const foto = fotoProduto(produto);
   const nome = produto.nome;
+  const disponivel = produtoDisponivel(produto);
   return (
     <Link
       to="/loja/produto/$id"
@@ -479,6 +493,11 @@ function ProdutoCard({ produto }: { produto: LojaProduto }) {
       className="hover-lift group block overflow-hidden rounded-2xl border border-border bg-surface/60"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-secondary/40">
+        {!disponivel && (
+          <SeloShowroom className="absolute left-3 top-3 z-10 uppercase">
+            Esgotado
+          </SeloShowroom>
+        )}
         {foto ? (
           <img
             src={foto}
@@ -509,6 +528,9 @@ function ProdutoCard({ produto }: { produto: LojaProduto }) {
             parcelasMax={produto.parcelas_max}
           />
         </div>
+        {!disponivel && (
+          <p className="mt-3 text-xs font-semibold text-primary">Solicitar encomenda</p>
+        )}
       </div>
     </Link>
   );
