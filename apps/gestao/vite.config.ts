@@ -3,9 +3,12 @@ import { nitro } from "nitro/vite";
 
 const isVercel = process.env.VERCEL === "1";
 
-/** Config Vite/TanStack Start da gestao (Nitro na Vercel). */
+/**
+ * Configura o Vite/TanStack Start da gestão.
+ * - Local: o wrapper Lovable segue só com Vite/TanStack, sem plugin de deploy.
+ * - Vercel: Nitro com preset vercel e entryFormat node.
+ */
 export default defineConfig({
-  cloudflare: isVercel ? false : undefined,
   tanstackStart: {
     server: { entry: "server" },
   },
